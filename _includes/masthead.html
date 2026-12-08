@@ -1,29 +1,20 @@
 {% include base_path %}
-<div class="masthead">
-  <div class="masthead__inner-wrap">
-    <div class="masthead__menu">
-      <nav id="site-nav" class="greedy-nav">
-        <button><span class="navicon"></span></button>
-        <ul class="visible-links">
-          <li class="masthead__menu-item masthead__menu-item--lg persist {% if page.url == '/' or page.url == '/index.html' %}selected{% endif %}">
-            <a href="{{ base_path }}/">{{ site.title }}</a>
-          </li>
-          {% for link in site.data.navigation.main %}
-            {% if link.url contains 'http' %}
-              {% assign domain = '' %}
-            {% else %}
-              {% assign domain = base_path %}
-            {% endif %}
-            <li class="masthead__menu-item {% if page.url contains link.url and link.url != '/' %}selected{% endif %}">
-              <a href="{{ domain }}{{ link.url }}">{{ link.title }}</a>
-            </li>
-          {% endfor %}
-          <li id="theme-toggle" class="masthead__menu-item persist tail">
-            <a role="button" aria-labelledby="theme-icon"><i id="theme-icon" class="fa-solid fa-sun" aria-hidden="true" title="toggle theme"></i></a>
-          </li>
-        </ul>
-        <ul class="hidden-links hidden"></ul>
-      </nav>
+<header class="jj-nav" id="jj-nav">
+  <div class="jj-wrap jj-nav__bar">
+    <a class="jj-skip" href="#main">Skip to content</a>
+    <nav class="jj-nav__links" id="jj-nav-links" aria-label="Main">
+      {% for link in site.data.navigation.main %}
+        {% if link.url contains 'http' %}{% assign domain = '' %}{% else %}{% assign domain = base_path %}{% endif %}
+        <a class="jj-nav__link"{% if link.url != '/' and page.url == link.url %} aria-current="page"{% endif %} href="{{ domain }}{{ link.url }}">{{ link.title }}</a>
+      {% endfor %}
+      <a class="jj-btn jj-nav__menu-cta" href="{{ base_path }}/#papers">Read the papers</a>
+    </nav>
+    <a class="jj-nav__logo" href="{{ base_path }}/">Julián Jiménez Cárdenas</a>
+    <div class="jj-nav__actions">
+      <a class="jj-btn" href="{{ base_path }}/#papers">Read the papers</a>
     </div>
+    <button class="jj-nav__toggle" type="button" aria-expanded="false" aria-controls="jj-nav-links" aria-label="Menu" onclick="var n=document.getElementById('jj-nav');var o=n.classList.toggle('is-open');this.setAttribute('aria-expanded',o?'true':'false');">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
   </div>
-</div>
+</header>

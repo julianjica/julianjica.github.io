@@ -1,0 +1,803 @@
+/* ==========================================================================
+   JUNGLE: THE INNER PAGES
+   Loaded last, so it restyles the academicpages partials to match the home
+   page: dark ground, bone ink, lichen accent, SUSE and JetBrains Mono, sharp
+   radii, flat (no shadows, gradients or motion), a readable measure for prose
+   and ruled rows for lists.
+   ========================================================================== */
+
+/* No motion of any kind: the template's intro fades, hover transitions and
+   smooth scrolling are all switched off. */
+*,
+*::before,
+*::after {
+  animation: none !important;
+  transition: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+html {
+  scroll-behavior: auto;
+  background: var(--jj-bg);
+}
+
+/* the page: the header is fixed and 72px tall; the footer is in flow, so the
+   template's script that pushes the body up for a fixed footer is overruled */
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  margin: 0 !important;
+  padding: var(--jj-nav) 0 0;
+  background: var(--jj-bg);
+  color: var(--jj-ink);
+  font-family: $global-font-family;
+  font-size: 16px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: var(--jj-accent);
+  color: var(--jj-accent-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--jj-accent);
+  outline-offset: 2px;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  color: var(--jj-ink);
+  font-family: $header-font-family;
+  font-weight: 500;
+  text-transform: none;
+}
+
+code, kbd, pre, samp, tt {
+  font-family: $monospace;
+}
+
+hr {
+  height: 0;
+  margin: 40px 0;
+  border: 0;
+  border-top: 1px solid var(--jj-line);
+}
+
+/* ---------------------------------------------------------------- layout */
+
+#main {
+  flex: 1 0 auto;
+  float: none;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(1280px + 2 * var(--jj-gut));
+  margin: 0 auto;
+  padding: 96px var(--jj-gut) 128px;
+
+  &::after {
+    content: "";
+    display: table;
+    clear: both;
+  }
+}
+
+#main .page,
+#main .archive,
+#main .splash {
+  float: none;
+  width: auto;
+  max-width: 880px;
+  margin: 0;
+  padding: 0;
+}
+
+#main .page__inner-wrap {
+  float: none;
+  width: auto;
+}
+
+/* a page that still sets its own sidebar items: a compact block above the body */
+#main .sidebar {
+  float: none;
+  width: auto;
+  max-width: 62ch;
+  margin: 0 0 48px;
+  padding: 0;
+  opacity: 1;
+  color: var(--jj-muted);
+  font-size: 15px;
+}
+
+/* ---------------------------------------------------------------- titles */
+
+.page__title,
+.archive > h1.page__title {
+  max-width: 20ch;
+  margin: 0 0 16px;
+  color: var(--jj-ink);
+  font-size: 56px;
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+}
+
+/* mono, muted: dates, venues, reading time */
+.page__meta,
+.page__date,
+.archive__item-meta,
+.page__taxonomy,
+.archive p.archive__item-meta,
+.archive p.page__meta,
+.page__inner-wrap p.page__meta,
+.page__inner-wrap p.page__taxonomy {
+  margin: 0;
+  color: var(--jj-muted);
+  font-family: $monospace;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+  text-transform: none;
+
+  strong {
+    font-weight: 400;
+  }
+
+  i,
+  .fa,
+  .fas,
+  .far {
+    display: none;
+  }
+}
+
+.page__inner-wrap > header {
+  margin-bottom: 48px;
+  padding-bottom: 32px;
+  border-bottom: 1px solid var(--jj-line);
+
+  .page__title {
+    margin-bottom: 16px;
+  }
+
+  .page__meta + .page__meta {
+    margin-top: 4px;
+  }
+}
+
+/* ---------------------------------------------------------------- prose */
+
+.page__content,
+.archive {
+  color: var(--jj-ink);
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+.page__inner-wrap,
+.archive > p,
+.archive > ul,
+.archive > ol,
+.archive > blockquote,
+.archive > table,
+.archive > .wordwrap,
+.archive > .cv-download-links {
+  max-width: 62ch;
+}
+
+.page__content,
+.archive {
+  p {
+    margin: 0 0 20px;
+    font-size: 16px;
+  }
+
+  p, li, dl {
+    font-size: 16px;
+  }
+
+  ul, ol {
+    margin: 0 0 24px;
+    padding-left: 1.25em;
+  }
+
+  li {
+    margin-bottom: 8px;
+
+    ul, ol {
+      margin: 8px 0 0;
+    }
+  }
+
+  ul li::marker {
+    color: var(--jj-muted);
+  }
+
+  /* section headings: a hairline above, then the heading (the CV and About use h1 in the body) */
+  > h1:not(.page__title),
+  > h2:not(.archive__subtitle) {
+    margin: 64px 0 20px;
+    padding: 24px 0 0;
+    border-top: 1px solid var(--jj-line);
+    border-bottom: 0;
+    font-size: 28px;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+
+  > h3 {
+    margin: 40px 0 12px;
+    font-size: 20px;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+  }
+
+  > h4, > h5, > h6 {
+    margin: 32px 0 8px;
+    font-size: 16px;
+    line-height: 1.4;
+    letter-spacing: 0;
+  }
+
+  > :first-child,
+  > h1:first-child:not(.page__title),
+  > h2:first-child:not(.archive__subtitle) {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  /* links: the ink with an accent underline */
+  a {
+    color: var(--jj-ink);
+    text-decoration: underline;
+    text-decoration-color: var(--jj-accent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+
+    &:visited {
+      color: var(--jj-ink);
+    }
+
+    &:hover {
+      color: var(--jj-accent);
+      text-decoration: underline;
+      text-decoration-color: var(--jj-accent);
+    }
+
+    &:hover img {
+      box-shadow: none;
+    }
+  }
+
+  blockquote {
+    margin: 32px 0;
+    padding: 0 0 0 20px;
+    border-left: 2px solid var(--jj-accent);
+    color: var(--jj-ink);
+    font-style: normal;
+    font-size: 18px;
+    line-height: 1.55;
+
+    p {
+      font-size: 18px;
+    }
+  }
+
+  em, i {
+    font-style: italic;
+  }
+
+  strong, b {
+    font-weight: 600;
+  }
+
+  img {
+    border-radius: 8px;
+  }
+
+  dt {
+    font-family: $global-font-family;
+    font-weight: 500;
+  }
+
+  dd {
+    font-family: $global-font-family;
+    font-size: 15px;
+    color: var(--jj-muted);
+  }
+
+  /* "Recommended citation" lines and other small print */
+  p[style*="font-size"] {
+    font-size: 14px !important;
+    color: var(--jj-muted);
+  }
+}
+
+/* inline code and code blocks on the surface */
+.page__content,
+.archive {
+  code {
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--jj-surface);
+    color: var(--jj-ink);
+    font-size: 0.875em;
+  }
+
+  pre {
+    border-radius: 6px;
+    border: 1px solid var(--jj-line);
+    background: var(--jj-surface);
+
+    code {
+      padding: 0;
+      background: none;
+    }
+  }
+}
+
+div.highlighter-rouge,
+figure.highlight {
+  border-radius: 6px;
+  border: 1px solid var(--jj-line);
+  background: var(--jj-surface) !important;
+}
+
+table {
+  border-collapse: collapse;
+  color: var(--jj-ink);
+  font-size: 15px;
+
+  th, td {
+    border-bottom: 1px solid var(--jj-line);
+  }
+
+  thead {
+    background: transparent;
+    color: var(--jj-muted);
+    font-family: $monospace;
+    font-size: 13px;
+  }
+}
+
+/* notices: a hairline box on the surface, never a coloured fill */
+.notice,
+.notice--primary,
+.notice--info,
+.notice--warning,
+.notice--success,
+.notice--danger {
+  border-radius: 6px;
+  border: 1px solid var(--jj-line);
+  border-left: 2px solid var(--jj-accent);
+  background: var(--jj-surface) !important;
+  color: var(--jj-ink) !important;
+
+  a {
+    color: var(--jj-ink) !important;
+  }
+}
+
+/* ---------------------------------------------------------------- buttons */
+
+.btn,
+.btn--primary,
+.btn--inverse,
+.btn--info,
+.btn--success,
+.btn--warning,
+.btn--danger,
+.btn--light-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--jj-accent) !important;
+  color: var(--jj-accent-ink) !important;
+  font-family: $global-font-family;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none !important;
+
+  &:visited {
+    color: var(--jj-accent-ink) !important;
+  }
+
+  &:hover {
+    background: #d8e8a8 !important;
+    color: var(--jj-accent-ink) !important;
+  }
+}
+
+.cv-download-links {
+  margin: 0 0 40px;
+}
+
+/* ---------------------------------------------------------------- lists as ruled rows */
+
+.archive__subtitle {
+  margin: 64px 0 0;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--jj-line);
+  color: var(--jj-muted);
+  font-family: $monospace;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+
+/* a category heading right after a list's last ruled row: that row's rule is enough */
+.archive > .list__item + h2 {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* the publications page: a category heading (with its hairline above) then its rows; its <hr> would double the rule */
+.archive > h2 + hr {
+  display: none;
+}
+
+.archive > .wordwrap {
+  margin: 0 0 16px;
+  color: var(--jj-muted);
+}
+
+.list__item {
+
+  .archive__item {
+    padding: 24px 0;
+    border-bottom: 1px solid var(--jj-line);
+  }
+
+  .archive__item-title {
+    max-width: 62ch;
+    margin: 0 0 6px;
+    padding: 0;
+    border: 0;
+    color: var(--jj-ink);
+    font-family: $header-font-family;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+
+    a {
+      color: var(--jj-ink);
+      text-decoration: none;
+
+      &:visited {
+        color: var(--jj-ink);
+      }
+
+      &:hover {
+        color: var(--jj-ink);
+        text-decoration: underline;
+        text-decoration-color: var(--jj-accent);
+        text-underline-offset: 4px;
+      }
+    }
+
+    /* the permalink icon next to an external link: the muted ink, not faded */
+    a + a {
+      opacity: 1;
+      color: var(--jj-muted);
+      font-size: 14px;
+    }
+  }
+
+  .archive__item .archive__item-meta {
+    margin: 0 0 8px;
+  }
+
+  .archive__item-excerpt {
+    max-width: 62ch;
+    margin: 8px 0 0;
+    color: var(--jj-ink);
+    font-size: 15px;
+    line-height: 1.6;
+
+    p {
+      margin: 0 0 8px;
+      font-size: 15px;
+    }
+
+    /* a post's excerpt can open with its own heading: keep it at the row's size */
+    h1, h2, h3, h4, h5, h6 {
+      margin: 12px 0 4px;
+      padding: 0;
+      border: 0;
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.4;
+      letter-spacing: 0;
+    }
+
+    blockquote {
+      margin: 8px 0;
+      font-size: 15px;
+
+      p {
+        font-size: 15px;
+      }
+    }
+  }
+
+  /* "Recommended citation" and the download links under a row */
+  .archive__item-cite p {
+    max-width: 62ch;
+    margin: 8px 0 0;
+    color: var(--jj-muted);
+    font-size: 14px;
+    line-height: 1.55;
+  }
+
+  .archive__item:hover .archive__item-title {
+    text-decoration: none;
+  }
+}
+
+/* the first row of a list without a heading above it gets a top rule */
+.page__title + .list__item .archive__item,
+.archive > .wordwrap + .list__item .archive__item {
+  border-top: 1px solid var(--jj-line);
+}
+
+/* the template's "In page" table of contents and the grid of related posts */
+.toc {
+  border: 1px solid var(--jj-line);
+  border-radius: 6px;
+  background: var(--jj-surface);
+  color: var(--jj-ink);
+}
+
+.page__related {
+  float: none;
+  width: auto;
+  margin: 64px 0 0;
+  padding-top: 24px;
+  border-top: 1px solid var(--jj-line);
+}
+
+.page__related-title {
+  color: var(--jj-muted);
+  font-family: $monospace;
+  font-size: 13px;
+  font-weight: 500;
+  text-transform: none;
+}
+
+/* ---------------------------------------------------------------- a post's foot */
+
+.page__inner-wrap > .page__meta {
+  margin-top: 48px;
+}
+
+.page__meta-title {
+  text-transform: none;
+}
+
+.page__taxonomy {
+  .sep {
+    display: inline;
+  }
+
+  strong {
+    margin-right: 4px;
+  }
+}
+
+.page__taxonomy-item {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--jj-muted);
+  text-decoration: underline;
+  text-decoration-color: var(--jj-line-strong);
+  text-underline-offset: 3px;
+
+  &:visited {
+    color: var(--jj-muted);
+  }
+
+  &:hover {
+    color: var(--jj-ink);
+    text-decoration-color: var(--jj-accent);
+  }
+}
+
+.pagination {
+  float: none;
+  display: flex;
+  gap: 12px;
+  margin: 48px 0 0;
+  padding-top: 24px;
+  border-top: 1px solid var(--jj-line);
+}
+
+.pagination--pager {
+  display: inline-flex;
+  align-items: center;
+  float: none;
+  width: auto;
+  height: 44px;
+  margin: 0;
+  padding: 0 20px;
+  border: 1px solid var(--jj-line-strong);
+  border-radius: 4px !important;
+  background: transparent;
+  color: var(--jj-ink) !important;
+  font-family: $global-font-family;
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none !important;
+
+  &:hover {
+    background: var(--jj-surface);
+    color: var(--jj-ink);
+  }
+
+  &.disabled {
+    color: var(--jj-muted) !important;
+    border-color: var(--jj-line);
+    opacity: 1;
+  }
+}
+
+/* ---------------------------------------------------------------- phones */
+
+@media (max-width: 1023px) {
+  #main {
+    padding-top: 64px;
+    padding-bottom: 96px;
+  }
+
+  .page__title,
+  .archive > h1.page__title {
+    font-size: 44px;
+  }
+}
+
+@media (max-width: 639px) {
+  #main {
+    padding-top: 48px;
+    padding-bottom: 80px;
+  }
+
+  .page__title,
+  .archive > h1.page__title {
+    font-size: 36px;
+    letter-spacing: -0.025em;
+  }
+
+  .page__content,
+  .archive {
+    > h1:not(.page__title),
+    > h2:not(.archive__subtitle) {
+      margin-top: 48px;
+      font-size: 24px;
+    }
+  }
+
+  .list__item .archive__item-title {
+    font-size: 18px;
+  }
+}
+
+/* ---------------------------------------------------------------- code highlighting
+   The template's Solarized Light colours are unreadable on the dark surface: code is
+   the ink, comments the muted ink, keywords the accent. */
+
+.highlight,
+.highlight pre,
+.highlight code {
+  background: var(--jj-surface) !important;
+  color: var(--jj-ink) !important;
+}
+
+.highlight * {
+  color: var(--jj-ink) !important;
+}
+
+.highlight {
+  .c, .c1, .cm, .cs, .cp, .sd {
+    color: var(--jj-muted) !important;
+    font-style: italic;
+  }
+
+  .k, .kc, .kd, .kn, .kp, .kr, .kt, .ow {
+    color: var(--jj-accent) !important;
+  }
+}
+
+div.highlighter-rouge::before,
+figure.highlight::before {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- sharing and related posts */
+
+.page__share {
+  margin-top: 48px;
+  padding-top: 24px;
+  border-top: 1px solid var(--jj-line);
+}
+
+.page__share-title {
+  margin: 0 0 12px;
+  color: var(--jj-muted);
+  font-family: $monospace;
+  font-size: 13px;
+  font-weight: 500;
+  text-transform: none;
+}
+
+/* the share links take the quiet, outlined look: one filled button per screen is enough */
+.page__share .btn {
+  height: 36px;
+  margin: 0 8px 8px 0;
+  padding: 0 14px;
+  border: 1px solid var(--jj-line-strong);
+  background: transparent !important;
+  color: var(--jj-ink) !important;
+  font-size: 14px;
+
+  &:visited {
+    color: var(--jj-ink) !important;
+  }
+
+  &:hover {
+    background: var(--jj-surface) !important;
+    color: var(--jj-ink) !important;
+  }
+
+  i {
+    margin-right: 6px;
+  }
+}
+
+.page__related .grid__item {
+  .archive__item {
+    padding: 16px 0;
+  }
+
+  .archive__item-title {
+    margin: 0 0 4px;
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 1.35;
+
+    a {
+      color: var(--jj-ink);
+      text-decoration: none;
+
+      &:hover {
+        text-decoration: underline;
+        text-decoration-color: var(--jj-accent);
+        text-underline-offset: 4px;
+      }
+    }
+  }
+
+  .archive__item-meta,
+  .page__meta {
+    margin: 0;
+  }
+
+  /* the related grid shows titles and dates only */
+  .archive__item-excerpt,
+  .archive__item-cite {
+    display: none;
+  }
+}

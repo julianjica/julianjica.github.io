@@ -1,33 +1,19 @@
-# The following is the order of the links in the header of the website.
+# The links in the header of the website, in order. They match the header of the
+# home page (index.html): the first three go to sections of the home page.
 #
-# Changing the order here will adjust the order and you can also add additional
-# links. Removing a link prevents it from showing in the header, but does not
-# prevent it from being included in the site.
-#
-# NOTE that only one of the CV options should be selected, the first is for the
-#      Markdown formatted page while the second is generated using JSON.
+# Removing a link prevents it from showing in the header, but does not prevent the
+# page from being included in the site. The footer (_includes/footer.html) links to
+# Publications, Teaching, the blog and the CV.
 
 main:
-  - title: "Publications"
-    url: /publications/
+  - title: "Research"
+    url: /#memberships
 
-  #- title: "Talks"
-  #  url: /talks/    
+  - title: "Papers"
+    url: /#papers
 
-  - title: "Teaching"
-    url: /teaching/    
-    
-  #- title: "Portfolio"
-  #  url: /portfolio/
-        
-  - title: "Blog Posts"
+  - title: "About"
+    url: /#about
+
+  - title: "Blog"
     url: /year-archive/
-    
-  #- title: "CV"
-  #  url: /cv/
-    
-  - title: "CV"
-    url: /cv-json/
-    
-  #- title: "Guide"
-  #  url: /markdown/

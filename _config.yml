@@ -8,7 +8,7 @@
 
 # Basic Site Settings
 locale                   : "en-US"
-site_theme               : "sunrise" # The available themes options are "default", "air", "sunrise", "mint", "dirt" and "contrast"
+site_theme               : "jungle" # The available themes options are "jungle", "default", "air", "sunrise", "mint", "dirt" and "contrast"
 title                    : "Julián Jiménez-Cárdenas"
 title_separator          : "-"
 name                     : &name "Julián Jiménez-Cárdenas"
@@ -30,7 +30,7 @@ author:
   location         : "Bogotá"
   employer         : "Good Business Lab"
   uri              : # URL
-  email            : "julian.j@goodbusinesslab.org" 
+  email            : "jujimenezcardenas@hbs.edu" 
 
   # Academic websites
   academia         : # URL
@@ -120,6 +120,7 @@ include:
   - _pages
   - files
 exclude:
+  - talkmap      # leaflet map for the unpublished /talks/ page
   - "*.sublime-project"
   - "*.sublime-workspace"
   - .asset-cache

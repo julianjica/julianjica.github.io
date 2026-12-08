@@ -1,96 +1,117 @@
 /* ==========================================================================
    FOOTER
+   The home page footer's name and columns (Research, Site, Profiles,
+   Contact) on a band one step darker than the ground. In normal flow.
    ========================================================================== */
 
-.page__footer {
-  @include clearfix;
-  background-color: var(--global-footer-bg-color);
-  color: var(--global-text-color-light);
-
-  float: left;
-  margin-left: 0;
-  margin-right: 0;
-  width: 100%;
-  clear: both;
-
-  /* sticky footer fix start */
-  position: absolute;
-  bottom: 0em;
-  height: auto;
-  /* sticky footer fix end */
-
-  margin-top: 3em;
-
-  -webkit-animation: intro 0.3s both;
-          animation: intro 0.3s both;
-  -webkit-animation-delay: 0.45s;
-          animation-delay: 0.45s;
-  border-top: 1px solid var(--global-dark-border-color);
-
-  footer {
-    @include clearfix;
-    margin-left: auto;
-    margin-right: auto;
-    margin-top: 1em;
-    max-width: 100%;
-    padding: 0 1em 1em;
-
-    @include breakpoint($x-large) {
-      max-width: $x-large;
-    }
-  }
+.jj-footer {
+  margin-top: 0;
+  padding: 72px 0 40px;
+  background: var(--jj-bg-deep);
+  color: var(--jj-ink);
+  border-top: 1px solid var(--jj-line);
 
   a {
-    color: inherit;
+    color: var(--jj-ink);
     text-decoration: none;
+
+    &:visited {
+      color: var(--jj-ink);
+    }
 
     &:hover {
       text-decoration: underline;
+      text-decoration-color: var(--jj-accent);
+      text-underline-offset: 4px;
     }
   }
+}
 
-  .fas,
-  .fab,
-  .far,
-  .fal {
-    color: var(--global-text-color-light);
+.jj-footer__grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 24px;
+  row-gap: 40px;
+}
+
+.jj-footer__brand {
+  grid-column: span 4;
+
+  .jj-nav__logo {
+    font-size: 22px;
   }
 }
 
-.page__footer-copyright {
-  font-family: $global-font-family;
-  font-size: $type-size-7;
+.jj-footer__lede {
+  margin: 16px 0 0;
+  max-width: 22ch;
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
 }
 
-.page__footer-follow {
+.jj-footer__col {
+  grid-column: span 2;
+
+  h3 {
+    margin: 0 0 12px;
+    color: var(--jj-muted);
+    font-family: $monospace;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.4;
+  }
+
   ul {
     margin: 0;
     padding: 0;
-    list-style-type: none;
+    list-style: none;
   }
 
   li {
-    display: inline-block;
-    padding-top: 5px;
-    padding-bottom: 5px;
-    font-family: $sans-serif-narrow;
-    font-size: $type-size-6;
-    text-transform: uppercase;
+    margin: 0;
+    padding: 6px 0;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+}
+
+.jj-footer__legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px 32px;
+  margin-top: 64px;
+  padding-top: 24px;
+  border-top: 1px solid var(--jj-line);
+  color: var(--jj-muted);
+  font-family: $monospace;
+  font-size: 13px;
+
+  a,
+  a:visited {
+    color: var(--jj-muted);
+  }
+}
+
+@media (max-width: 1023px) {
+  .jj-footer__brand {
+    grid-column: 1 / -1;
   }
 
-  li + li:before {
-    content: "";
-    padding-right: 5px;
+  .jj-footer__col {
+    grid-column: span 3;
+  }
+}
+
+@media (max-width: 639px) {
+  .jj-footer {
+    padding-top: 56px;
   }
 
-  a {
-    padding-right: 10px;
-    font-weight: bold;
-  }
-
-  .social-icons {
-    a {
-      white-space: nowrap;
-    }
+  .jj-footer__col {
+    grid-column: span 6;
   }
 }

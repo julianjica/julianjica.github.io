@@ -34,23 +34,53 @@
       {% endif %}
     </h2>
     
-    {% if post.read_time %}
-      <p class="page__meta"><i class="fa fa-clock" aria-hidden="true"></i> {% include read-time.html %}</p>
+    {% if post.collection == 'posts' %}
+      {% comment %} posts: one mono meta line and a short plain-text excerpt {% endcomment %}
+      <p class="archive__item-meta"><time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%B %-d, %Y" }}</time>{% if post.read_time %} &middot; {% include read-time.html %}{% endif %}</p>
+      {% assign raw_excerpt = post.excerpt | strip %}
+      {% assign first_char = raw_excerpt | slice: 0 %}
+      {% if raw_excerpt != "" and first_char != "<" %}
+        {% comment %} front-matter excerpt (plain text); auto excerpts are rendered HTML {% endcomment %}
+        {% assign summary = raw_excerpt | strip_html | truncatewords: 30 %}
+      {% else %}
+        {% comment %} body paragraphs only, so the post's own headings are skipped;
+           a post rendered later in the build is still markdown here, so render it {% endcomment %}
+        {% assign body = post.content %}
+        {% unless body contains "<p>" %}{% assign body = body | markdownify %}{% endunless %}
+        {% assign summary = "" %}
+        {% assign pieces = body | split: "<p>" %}
+        {% for piece in pieces offset: 1 %}
+          {% assign parts = piece | split: "</p>" %}
+          {% assign summary = summary | append: " " | append: parts[0] %}
+          {% assign n = summary | strip_html | number_of_words %}
+          {% if n >= 30 %}{% break %}{% endif %}
+        {% endfor %}
+        {% assign summary = summary | strip_html | strip_newlines | truncatewords: 30 %}
+      {% endif %}
+      {% if summary != "" %}
+      <div class="archive__item-excerpt" itemprop="description"><p>{{ summary }}</p></div>
+      {% endif %}
+    {% else %}
+      {% if post.read_time %}
+        <p class="page__meta">{% include read-time.html %}</p>
+      {% endif %}
+
+      {% if post.collection == 'teaching' %}
+        <p class="archive__item-meta">{{ post.type }}, {{ post.venue }}, {{ post.date | default: "1900-01-01" | date: "%Y" }}</p>
+      {% elsif post.collection == 'publications' %}
+        <p class="archive__item-meta">{{ post.venue }}, {{ post.date | default: "1900-01-01" | date: "%Y" }}</p>
+      {% elsif post.date %}
+        <p class="archive__item-meta"><time datetime="{{ post.date | default: "1900-01-01" | date_to_xmlschema }}">{{ post.date | default: "1900-01-01" | date: "%B %-d, %Y" }}</time></p>
+      {% endif %}
+
+      {% if post.excerpt and site.read_more != 'enabled' %}
+      <div class="archive__item-excerpt" itemprop="description">{{ post.excerpt | markdownify }}</div>
+      {% elsif post.excerpt and site.read_more == 'enabled' %}
+      <div class="archive__item-excerpt" itemprop="description"><p>{{ post.excerpt | markdownify | remove: '<p>' | remove: '</p>' }} <a href="{{ base_path }}{{ post.url }}" rel="permalink">Read more</a></p></div>
+      {% endif %}
     {% endif %}
 
-        {% if post.collection == 'teaching' %}
-          <p> {{ post.type }}, <i>{{ post.venue }}</i>, {{ post.date | default: "1900-01-01" | date: "%Y" }} </p>
-        {% elsif post.collection == 'publications' %}
-          <p>Published in <i>{{ post.venue }}</i>, {{ post.date | default: "1900-01-01" | date: "%Y" }} </p>
-        {% elsif post.date %}
-         <p class="page__date"><strong><i class="fa fa-fw fa-calendar" aria-hidden="true"></i> {{ site.data.ui-text[site.locale].date_label | default: "Published:" }}</strong> <time datetime="{{ post.date | default: "1900-01-01" | date_to_xmlschema }}">{{ post.date | default: "1900-01-01" | date: "%B %d, %Y" }}</time></p>
-        {% endif %}
-
-    {% if post.excerpt and site.read_more != 'enabled' %}
-    <p class="archive__item-excerpt" itemprop="description">{{ post.excerpt | markdownify }}</p>
-    {% elsif post.excerpt and site.read_more == 'enabled' %}
-    <p class="archive__item-excerpt" itemprop="description"><p>{{ post.excerpt | markdownify | remove: '<p>' | remove: '</p>' }}<strong><a href="{{ base_path }}{{ post.url }}" rel="permalink"> Read more</a></strong></p></p>
-    {% endif %}
+    <div class="archive__item-cite">
     
     {% if post.citation and post.paperurl and post.slidesurl and post.bibtexurl %}
       <p>Recommended citation: {{ post.citation }}<br /><a href="{{ post.paperurl }}">Download Paper</a> | <a href="{{ post.slidesurl }}">Download Slides</a> | <a href="{{ post.bibtexurl }}">Download Bibtex</a></p>
@@ -79,6 +109,7 @@
     {% elsif post.bibtexurl %}
       <p><a href="{{ post.bibtexurl }}">Download Bibtex</a></p>
     {% endif %}
+    </div>
 
   </article>
 </div>

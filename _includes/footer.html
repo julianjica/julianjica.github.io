@@ -1,25 +1,17 @@
 {% include base_path %}
-
-{% if site.author.github or site.author.bitbucket or site.atom_feed.hide != true %}
-<div class="page__footer-follow">
-  <ul class="social-icons">
-    {% if site.data.ui-text[site.locale].follow_label %}
-      <li><strong>{{ site.data.ui-text[site.locale].follow_label }}</strong></li>
-    {% endif %}
-    {% if site.author.github %}
-      <li><a href="https://github.com/{{ site.author.github }}"><i class="fab fa-github" aria-hidden="true"></i> GitHub</a></li>
-    {% endif %}
-    {% if site.author.bitbucket %}
-      <li><a href="https://bitbucket.org/{{ site.author.bitbucket }}"><i class="fab fa-bitbucket" aria-hidden="true"></i> Bitbucket</a></li>
-    {% endif %}
-    {% if site.atom_feed.hide != true %}
-    <li><a href="{% if site.atom_feed.path %}{{ site.atom_feed.path }}{% else %}{{ base_path }}/feed.xml{% endif %}"><i class="fa fa-fw fa-rss-square" aria-hidden="true"></i> {{ site.data.ui-text[site.locale].feed_label | default: "Feed" }}</a></li>
-    {% endif %}
-  </ul>
-</div>
-{% endif %}
-
-<div class="page__footer-copyright">
-  &copy; {{ site.time | date: '%Y' }} {{ site.name | default: site.title }}, {{ site.data.ui-text[site.locale].powered_by | default: "Powered by" }} <a href="https://jekyllrb.com" rel="nofollow">Jekyll</a> &amp; <a href="https://github.com/academicpages/academicpages.github.io">AcademicPages</a>, a fork of <a href="https://mademistakes.com/work/minimal-mistakes-jekyll-theme/" rel="nofollow">Minimal Mistakes</a>.<br />
-  Site last updated {{ "now" | date: '%Y-%m-%d' }}
+<div class="jj-wrap">
+  <div class="jj-footer__grid">
+    <div class="jj-footer__brand">
+      <a class="jj-nav__logo" href="{{ base_path }}/">Julián Jiménez Cárdenas</a>
+      <p class="jj-footer__lede">Doctoral student in Strategy at Harvard Business School.</p>
+    </div>
+    <div class="jj-footer__col"><h3>Research</h3><ul><li><a href="{{ base_path }}/#memberships">Memberships</a></li><li><a href="{{ base_path }}/#generalists">Generalists</a></li><li><a href="{{ base_path }}/#orbits">Three bodies</a></li></ul></div>
+    <div class="jj-footer__col"><h3>Site</h3><ul><li><a href="{{ base_path }}/publications/">Publications</a></li><li><a href="{{ base_path }}/teaching/">Teaching</a></li><li><a href="{{ base_path }}/year-archive/">Blog</a></li><li><a href="{{ base_path }}/cv-json/">CV</a></li></ul></div>
+    <div class="jj-footer__col"><h3>Profiles</h3><ul><li><a href="https://www.hbs.edu/faculty/Pages/profile.aspx?facId=1620574">HBS profile</a></li><li><a href="https://scholar.google.com/citations?user=ci3BVB0AAAAJ&amp;hl=en">Google Scholar</a></li><li><a href="https://github.com/julianjica">GitHub</a></li><li><a href="https://www.linkedin.com/in/julian-jimenez-cardenas">LinkedIn</a></li></ul></div>
+    <div class="jj-footer__col"><h3>Contact</h3><ul><li><a href="mailto:jujimenezcardenas@hbs.edu">Email Julián</a></li></ul></div>
+  </div>
+  <div class="jj-footer__legal">
+    <span>&copy; 2026 Julián Jiménez Cárdenas</span>
+    <a href="{{ base_path }}/sitemap/">Sitemap</a>
+  </div>
 </div>

@@ -1,0 +1,94 @@
+/* ==========================================================================
+   JUNGLE THEME
+   The palette of the redesigned home page (index.html): a dark jungle-green
+   ground with bone ink and a lichen-green accent. The site is dark only, so
+   this file sets the same values for :root and for html[data-theme="dark"]
+   (main.min.js may still set data-theme from the OS preference).
+   ========================================================================== */
+
+/* Palette */
+$jungle-bg                  : #10261c;   // ground
+$jungle-bg-deep             : #0b1d15;   // footer band
+$jungle-surface             : #163323;
+$jungle-ink                 : #ece4d3;   // bone
+$jungle-muted               : #b3b8a6;
+$jungle-accent              : #c9df8a;   // lichen
+$jungle-accent-ink          : #10261c;
+$jungle-line                : rgba(236, 228, 211, 0.14);
+$jungle-line-strong         : rgba(236, 228, 211, 0.24);
+$jungle-inv-bg              : #ece4d3;
+$jungle-inv-ink             : #10261c;
+
+/* Type */
+$global-font-family         : "SUSE", system-ui, -apple-system, "Segoe UI", sans-serif;
+$header-font-family         : $global-font-family;
+$sans-serif                 : $global-font-family;
+$sans-serif-narrow          : $global-font-family;
+$caption-font-family        : $global-font-family;
+$monospace                  : "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+/* Names the academicpages partials expect */
+$primary-color              : $jungle-accent;
+$background                 : $jungle-bg;
+$text                       : $jungle-ink;
+$text-muted                 : $jungle-muted;
+
+$danger-color               : #e8a598;
+$info-color                 : #9fc6c9;
+$notice-color               : $jungle-muted;
+$success-color              : $jungle-accent;
+$warning-color              : #e6c98a;
+
+/* Flat and sharp: no shadows, no transitions */
+$border-radius              : 4px;
+$box-shadow                 : none;
+$global-transition          : none;
+$masthead-height            : 72px;
+$navicon-width              : 18px;
+$navicon-height             : 2px;
+$sidebar-link-max-width     : 250px;
+$sidebar-screen-min-width   : 1024px;
+
+:root,
+html[data-theme="dark"] {
+    color-scheme: dark;
+
+    --jj-bg                             : #{$jungle-bg};
+    --jj-bg-deep                        : #{$jungle-bg-deep};
+    --jj-surface                        : #{$jungle-surface};
+    --jj-ink                            : #{$jungle-ink};
+    --jj-muted                          : #{$jungle-muted};
+    --jj-accent                         : #{$jungle-accent};
+    --jj-accent-ink                     : #{$jungle-accent-ink};
+    --jj-line                           : #{$jungle-line};
+    --jj-line-strong                    : #{$jungle-line-strong};
+    --jj-gut                            : 80px;
+    --jj-nav                            : 72px;
+
+    --global-base-color                 : #{$jungle-accent};
+    --global-bg-color                   : #{$jungle-bg};
+    --global-footer-bg-color            : #{$jungle-bg-deep};
+    --global-border-color               : #{$jungle-line};
+    --global-dark-border-color          : #{$jungle-line-strong};
+    --global-code-background-color      : #{$jungle-surface};
+    --global-code-text-color            : #{$jungle-ink};
+    --global-fig-caption-color          : #{$jungle-muted};
+    --global-link-color                 : #{$jungle-ink};
+    --global-link-color-hover           : #{$jungle-ink};
+    --global-link-color-visited         : #{$jungle-ink};
+    --global-masthead-link-color        : #{$jungle-ink};
+    --global-masthead-link-color-hover  : #{$jungle-ink};
+    --global-text-color                 : #{$jungle-ink};
+    --global-text-color-light           : #{$jungle-muted};
+    --global-thead-color                : #{$jungle-surface};
+    --global-selection-bg-color         : #{$jungle-accent};
+    --global-selection-text-color       : #{$jungle-accent-ink};
+    --global-toc-bg-color               : #{$jungle-surface};
+}
+
+@media (max-width: 639px) {
+    :root,
+    html[data-theme="dark"] {
+        --jj-gut                        : 24px;
+    }
+}

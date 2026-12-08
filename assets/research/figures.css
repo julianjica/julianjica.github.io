@@ -1,0 +1,27 @@
+/* The research figures (figures.js): a frame on the page's ground with a hairline, the canvas filling it. */
+.frame--fig { --ratio: 82%; padding: 0; background: var(--surface); border: 0; }
+.frame--wide { --ratio: 0px; height: clamp(320px, 52svh, 520px); }
+.frame.frame--fig > .fig { position: absolute; inset: 0; max-width: none; }
+.fig canvas { display: block; width: 100%; height: 100%; }
+.frame--about { --ratio: 104%; }
+
+/* the memberships switch: two plain toggles in the mono face */
+.fig-switch { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r-sm); overflow: hidden; }
+.fig-switch button {
+  font: 500 14px/1 var(--font-mono); color: var(--ink); background: transparent; border: 0;
+  min-height: 44px; padding: 0 var(--s-5); cursor: pointer;
+}
+.fig-switch button + button { border-left: 1px solid var(--line-strong); }
+.fig-switch button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+
+.papers .rows__name { max-width: 62ch; font-size: var(--t-lead); line-height: 1.35; }
+.papers li { padding-block: var(--s-5); }
+.t-label { font-family: var(--font-mono); }
+
+@media (max-width: 639px) {
+  .frame--fig { --ratio: 92%; }
+  .frame--wide { height: 300px; }
+  .papers .rows__name { font-size: var(--t-body); }
+  .papers li { padding-block: var(--s-3); }
+}
+

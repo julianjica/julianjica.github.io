@@ -1,81 +1,226 @@
 /* ==========================================================================
    MASTHEAD
+   The header of the home page (index.html): a fixed, opaque bar on the ground
+   with one hairline under it. Words on the left, the JJ mark and the name in
+   the middle, one filled button on the right. On a phone: the name and a
+   menu toggle (the toggle opens the words as a sheet under the bar).
    ========================================================================== */
 
-.masthead {
-  position: fixed;
-  background: var(--global-bg-color);
-  height: fit-content;
-  top: 0;
+.jj-wrap {
+  box-sizing: border-box;
   width: 100%;
+  max-width: calc(1280px + 2 * var(--jj-gut));
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: var(--jj-gut);
+  padding-right: var(--jj-gut);
+}
 
-  -webkit-animation: intro 0.3s both;
-          animation: intro 0.3s both;
-  -webkit-animation-delay: 0.15s;
-          animation-delay: 0.15s;
-  z-index: 20;
+.jj-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  height: var(--jj-nav);
+  background: var(--jj-bg);
+  color: var(--jj-ink);
+  border-bottom: 1px solid var(--jj-line);
+}
 
-  &::after {
-    content: "";
-    position: absolute;
-    bottom: 0;
-    height: 1px;
-    background: var(--global-border-color);
-    width: 100%;
-  }
+.jj-nav__bar {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
 
-  &__inner-wrap {
-    @include container;
-    @include clearfix;
-    padding: 0.5em 1em;
-    font-family: $sans-serif-narrow;
+.jj-skip {
+  position: absolute;
+  left: 8px;
+  top: -100px;
+  padding: 8px 12px;
+  background: var(--jj-accent);
+  color: var(--jj-accent-ink);
+  border-radius: 4px;
+  font-weight: 500;
+  text-decoration: none;
 
-    @include breakpoint($x-large) {
-      max-width: $x-large;
-    }
-
-    nav {
-      z-index: 10;
-    }
-
-    a {
-      text-decoration: none;
-    }
+  &:focus {
+    top: 8px;
   }
 }
 
-.masthead__menu {
-
-  ul {
-    margin: 0;
-    padding: 0;
-    clear: both;
-    list-style-type: none;
-  }
-}
-
-.masthead__menu-item {
-  background-color: var(--global-bg-color);
-  display: block;
-  list-style-type: none;
+/* the name: SUSE 500, tight; the JJ monogram before it as a mask in the ink */
+.jj-nav__logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--jj-ink);
+  font-family: $header-font-family;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-decoration: none;
   white-space: nowrap;
 
-  &--lg {
-    padding-right: 2em;
-    font-weight: 700;
+  &:hover,
+  &:visited {
+    color: var(--jj-ink);
+    text-decoration: none;
   }
 }
 
-.masthead__menu-item.selected a {
-  color: var(--global-text-color);
-  font-weight: 700;
-  border-bottom: 2px solid var(--global-text-color);
-  pointer-events: none; /* Move this here */
-  cursor: default; /* Move this here too */
+.jj-nav__links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
-.masthead__menu-item.selected a:hover {
-  color: var(--global-text-color);
-  border-bottom: 2px solid var(--global-text-color);
-  /* No need to repeat pointer-events and cursor here */
+.jj-nav__link {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 12px;
+  color: var(--jj-ink);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  text-underline-offset: 8px;
+  text-decoration-thickness: 2px;
+  white-space: nowrap;
+
+  &:visited {
+    color: var(--jj-ink);
+  }
+
+  &:hover,
+  &:focus-visible,
+  &[aria-current="page"] {
+    color: var(--jj-ink);
+    text-decoration: underline;
+    text-decoration-color: var(--jj-accent);
+  }
+}
+
+/* the filled accent button: lichen, label in the ground's green */
+.jj-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 24px;
+  border-radius: 4px;
+  background: var(--jj-accent);
+  color: var(--jj-accent-ink);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:visited,
+  &:hover {
+    color: var(--jj-accent-ink);
+    text-decoration: none;
+  }
+
+  &:hover {
+    background: #d8e8a8;
+  }
+}
+
+.jj-nav__actions {
+  display: flex;
+  align-items: center;
+}
+
+.jj-nav__menu-cta {
+  display: none;
+}
+
+.jj-nav__toggle {
+  display: none;
+}
+
+/* a laptop and up: three columns, the name centred on the page */
+@media (min-width: 1024px) {
+  .jj-nav__bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+
+  .jj-nav__links {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+
+    .jj-nav__link:first-child {
+      padding-left: 0;
+    }
+  }
+
+  .jj-nav__logo {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 26px;
+  }
+
+  .jj-nav__actions {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+}
+
+/* a tablet or a phone: the name and a menu toggle */
+@media (max-width: 1023px) {
+  .jj-nav__links,
+  .jj-nav__actions {
+    display: none;
+  }
+
+  .jj-nav__toggle {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    margin-left: auto;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--jj-line-strong);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--jj-ink);
+    cursor: pointer;
+  }
+
+  .jj-nav.is-open .jj-nav__links {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    padding: 8px var(--jj-gut) 32px;
+    background: var(--jj-bg);
+    border-bottom: 1px solid var(--jj-line);
+
+    .jj-nav__link {
+      height: 56px;
+      padding: 0;
+      font-size: 20px;
+      border-bottom: 1px solid var(--jj-line);
+    }
+
+    .jj-nav__menu-cta {
+      display: flex;
+      margin-top: 24px;
+      height: 48px;
+      font-size: 16px;
+    }
+  }
 }
