@@ -1,0 +1,24 @@
+// Offline support: serve the app from cache, refresh it in the background.
+const CACHE = 'keyed-v1';
+const FILES = [
+  './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'lib/vexflow.js',
+  'fonts/atkinson-400.woff2', 'fonts/atkinson-700.woff2', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
+  'js/app.js', 'js/audio.js', 'js/course.js', 'js/curriculum.js', 'js/exercise.js', 'js/generators.js', 'js/input.js',
+  'js/keyboard.js', 'js/notation.js', 'js/pieces.js', 'js/planner.js', 'js/player.js', 'js/session.js', 'js/srs.js',
+  'js/store.js', 'js/theory.js', 'js/ui.js', 'js/views/drills.js', 'js/views/play.js', 'js/views/screens.js',
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith(caches.open(CACHE).then(async (c) => {
+    const hit = await c.match(e.request, { ignoreSearch: true });
+    const net = fetch(e.request).then((r) => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => hit);
+    return hit || net;
+  }));
+});
