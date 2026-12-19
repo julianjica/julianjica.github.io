@@ -401,7 +401,7 @@ export function connectView(root) {
     <div class="connect">
       <div class="panel" style="padding:22px 24px">
         <ol class="steps">
-          <li><div><b>Get the right cable.</b><br><span class="muted">The piano’s USB-MIDI port goes to the tablet’s USB-C port. Check the port on the back of the piano; usually it is the square USB-B type, so a USB-B to USB-C cable (or your printer-style cable plus a USB-C adapter) works.</span></div></li>
+          <li><div><b>Use the port labelled “MIDI”, not “USB”.</b><br><span class="muted">On the back of the RJ88DP, the square port labelled <strong>MIDI</strong> (USB-B, like a printer’s) carries your notes. The flat port labelled <strong>USB</strong> is only for playing MP3s from a USB stick. You need a USB-B to USB-C cable, or a USB-A to USB-B printer cable plus a USB-C OTG adapter.</span></div></li>
           <li><div><b>Turn the piano on, then plug in.</b><br><span class="muted">If Android shows USB options, set “USB controlled by” to “This device”. Don’t pick “MIDI”: that makes the tablet act as the instrument.</span></div></li>
           <li><div><b>Allow MIDI.</b><br><span class="muted">Press the button below. Chrome asks once whether this site may use MIDI devices.</span></div></li>
           <li><div><b>Play any key.</b><br><span class="muted">The note appears here. If it does, everything works.</span></div></li>
@@ -414,6 +414,7 @@ export function connectView(root) {
             <li>Swipe down from the top of the tablet while the piano is plugged in. Find the Android “USB” notification and tap it.</li>
             <li>Set <strong>USB controlled by</strong> to <strong>This device</strong>. The tablet must be in charge.</li>
             <li>Do <strong>not</strong> choose “MIDI” under “Use USB for”: that turns the tablet itself into a MIDI device and hides the piano.</li>
+            <li>Check the cable is in the square port labelled <strong>MIDI</strong>, not the flat <strong>USB</strong> port (that one is for USB sticks).</li>
             <li>No USB notification at all? The cable or adapter isn’t carrying data. Many cables only charge; adapters must be OTG.</li>
             <li>Unplug and replug the piano, then press <strong>Check again</strong>.</li>
           </ul></details>
