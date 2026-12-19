@@ -402,12 +402,21 @@ export function connectView(root) {
       <div class="panel" style="padding:22px 24px">
         <ol class="steps">
           <li><div><b>Get the right cable.</b><br><span class="muted">The piano’s USB-MIDI port goes to the tablet’s USB-C port. Check the port on the back of the piano; usually it is the square USB-B type, so a USB-B to USB-C cable (or your printer-style cable plus a USB-C adapter) works.</span></div></li>
-          <li><div><b>Turn the piano on, then plug in.</b><br><span class="muted">If Android asks what the USB connection is for, choose MIDI.</span></div></li>
+          <li><div><b>Turn the piano on, then plug in.</b><br><span class="muted">If Android shows USB options, set “USB controlled by” to “This device”. Don’t pick “MIDI”: that makes the tablet act as the instrument.</span></div></li>
           <li><div><b>Allow MIDI.</b><br><span class="muted">Press the button below. Chrome asks once whether this site may use MIDI devices.</span></div></li>
           <li><div><b>Play any key.</b><br><span class="muted">The note appears here. If it does, everything works.</span></div></li>
         </ol>
-        <div style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary big" id="conn">Allow MIDI and connect</button></div>
-        <p class="small muted" id="status" style="margin-top:14px" role="status"></p>
+        <div style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary big" id="conn">Allow MIDI and connect</button><button class="btn big" id="recheck">Check again</button></div>
+        <p class="small" id="status" style="margin-top:14px;font-weight:700" role="status"></p>
+        <div class="small muted" id="devs"></div>
+        <details style="margin-top:16px"><summary style="cursor:pointer;font-weight:700">Piano not found?</summary>
+          <ul class="prose small" style="margin-top:8px">
+            <li>Swipe down from the top of the tablet while the piano is plugged in. Find the Android “USB” notification and tap it.</li>
+            <li>Set <strong>USB controlled by</strong> to <strong>This device</strong>. The tablet must be in charge.</li>
+            <li>Do <strong>not</strong> choose “MIDI” under “Use USB for”: that turns the tablet itself into a MIDI device and hides the piano.</li>
+            <li>No USB notification at all? The cable or adapter isn’t carrying data. Many cables only charge; adapters must be OTG.</li>
+            <li>Unplug and replug the piano, then press <strong>Check again</strong>.</li>
+          </ul></details>
       </div>
       <div class="panel" style="padding:22px 24px;text-align:center">
         <p class="muted">Last note played</p>
@@ -426,13 +435,20 @@ export function connectView(root) {
       : st.connected ? `Connected: ${st.devices.filter((d) => d.state === 'connected').map((d) => d.name).join(', ')}`
       : st.devices.length === 0 && st.supported ? 'MIDI allowed, but no device found yet. Check the cable and that the piano is on.' : '';
   };
-  $('#conn').onclick = async () => { await connectMIDI(); showStatus(); };
-  const off1 = input.on('status', showStatus);
+  const showDevs = () => {
+    const st = input.status;
+    if (!st.checkedAt) { $('#devs').textContent = ''; return; }
+    const list = (xs) => (xs && xs.length ? xs.map((d) => `${esc(d.name)} (${esc(d.state)})`).join(', ') : 'none');
+    $('#devs').innerHTML = `Inputs seen by Chrome: ${list(st.devices)}<br>Outputs: ${list(st.outputs)}<br>Last checked ${new Date(st.checkedAt).toLocaleTimeString()}`;
+  };
+  $('#conn').onclick = async () => { await connectMIDI(); showStatus(); showDevs(); };
+  $('#recheck').onclick = async () => { await connectMIDI(); showStatus(); showDevs(); toast(input.status.connected ? 'Piano found.' : 'Still no MIDI device.'); };
+  const off1 = input.on('status', () => { showStatus(); showDevs(); });
   const off2 = input.on('noteon', ({ midi, source, velocity }) => {
     $('#live').textContent = noteName(midi);
     $('#src').textContent = source === 'midi' ? `From the piano · velocity ${velocity}` : source === 'keys' ? 'From the computer keyboard' : 'From the screen';
   });
-  showStatus();
+  showStatus(); showDevs();
   return () => { off1(); off2(); kb.destroy(); };
 }
 

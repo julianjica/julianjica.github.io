@@ -27,6 +27,9 @@ function refreshDevices() {
   const devices = [];
   if (access) access.inputs.forEach((inp) => devices.push({ id: inp.id, name: inp.name || 'MIDI device', state: inp.state }));
   input.status.devices = devices;
+  input.status.outputs = [];
+  if (access) access.outputs.forEach((o) => input.status.outputs.push({ name: o.name || 'MIDI output', state: o.state }));
+  input.status.checkedAt = Date.now();
   input.status.connected = devices.some((d) => d.state === 'connected');
   emit('status', input.status);
 }
@@ -58,7 +61,7 @@ export async function connectMIDI() {
     input.status.error = null;
     refreshDevices();
   } catch (e) {
-    input.status.error = e && e.name === 'SecurityError'
+    input.status.error = e && (e.name === 'SecurityError' || e.name === 'NotAllowedError')
       ? 'MIDI permission was refused. Allow MIDI for this site in Chrome’s site settings.'
       : 'Could not open MIDI: ' + (e.message || e);
     emit('status', input.status);
