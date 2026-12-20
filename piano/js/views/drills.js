@@ -17,16 +17,44 @@ export const DRILL_TITLE = {
   keySignatures: 'Key signatures', scaleDegrees: 'Scale degrees by ear',
 };
 
-/** Weighted pick: due or unseen cards first, then weak ones. */
-function choose(candidates) {
-  const now = Date.now();
-  const scored = candidates.map((c) => {
+/**
+ * Picks the next question of a round. Due and unseen items are likeliest, shaky ones a little
+ * more than known ones, and every item becomes less likely each time it is asked this round.
+ * It is a weighted draw, not "highest weight wins", so one weak item cannot take over; the last
+ * few questions are never repeated; and a miss comes back once, a few questions later.
+ */
+export function picker(candidates) {
+  const asked = new Map();
+  const recent = [];
+  const retry = [];   // { c, at }: missed items to ask again
+  let n = 0;
+  const weight = (c, now) => {
     const k = card(c.cardId);
-    const w = !k ? 3 : k.due <= now ? 4 : k.lapses > 0 ? 2 : 0.6;
-    return { c, w: w * (0.5 + Math.random()) };
-  });
-  scored.sort((a, b) => b.w - a.w);
-  return scored[0].c;
+    const base = !k ? 3 : k.due <= now ? 4 : k.lapses > 0 && k.reps < 3 ? 1.5 : 1;
+    return base / (1 + 1.5 * (asked.get(c.cardId) || 0));
+  };
+  return {
+    next() {
+      const now = Date.now();
+      const avoid = new Set(recent.slice(-Math.min(3, candidates.length - 1)));
+      let c = null;
+      const r = retry.findIndex((x) => x.at <= n && !avoid.has(x.c.cardId));
+      if (r >= 0) c = retry.splice(r, 1)[0].c;
+      else {
+        const pool = candidates.filter((x) => !avoid.has(x.cardId));
+        const ws = pool.map((x) => weight(x, now));
+        let t = Math.random() * ws.reduce((a, b) => a + b, 0);
+        c = pool[pool.length - 1];
+        for (let i = 0; i < pool.length; i++) { t -= ws[i]; if (t <= 0) { c = pool[i]; break; } }
+      }
+      asked.set(c.cardId, (asked.get(c.cardId) || 0) + 1);
+      recent.push(c.cardId);
+      n++;
+      return c;
+    },
+    missed(c) { if (!retry.some((x) => x.c.cardId === c.cardId)) retry.push({ c, at: n + 3 + Math.floor(Math.random() * 3) }); },
+    reset() { asked.clear(); recent.length = 0; retry.length = 0; n = 0; },
+  };
 }
 
 // ---------- Question factories ----------
@@ -165,6 +193,8 @@ export function mountDrill(root, opts) {
   let n = 0, right = 0, q = null, shownAt = 0, missed = false, locked = false;
   const marks = [];
   const t0 = performance.now();
+  const chooser = opts.mixed ? null : picker(qs);
+  let base = null;
 
   root.innerHTML = `
   ${opts.banner || ''}
@@ -204,7 +234,7 @@ export function mountDrill(root, opts) {
 
   function ask() {
     if (n >= total) return finish();
-    const base = opts.mixed ? qs[n] : choose(qs);
+    base = opts.mixed ? qs[n] : chooser.next();
     q = base.fresh ? { ...base, ...base.fresh() } : base;
     missed = false; locked = false;
     $('#prompt').textContent = q.prompt;
@@ -237,7 +267,7 @@ export function mountDrill(root, opts) {
       n++;
       setTimeout(ask, missed ? 1600 : 900);
     } else {
-      if (!missed) grade(q.cardId, 1);
+      if (!missed) { grade(q.cardId, 1); chooser?.missed(base); }
       missed = true;
       if (typeof val === 'number') kb.flash(val, 'is-bad');
       $('#fb').textContent = q.kind === 'choose' ? 'Not quite. Listen again.' : `Not that one${typeof val === 'number' ? ` (${noteName(val)})` : ''}. Try again.`;
@@ -255,7 +285,7 @@ export function mountDrill(root, opts) {
     $('#choices').innerHTML = `<button class="btn primary" id="again">${icon('again')}<span>Another round</span></button>${opts.after || ''}`;
     $('#fb').textContent = '';
     $('#replay').hidden = true; $('#skip').hidden = true;
-    $('#again').onclick = () => { n = 0; right = 0; marks.length = 0; $('#skip').hidden = false; ask(); };
+    $('#again').onclick = () => { n = 0; right = 0; marks.length = 0; chooser?.reset(); $('#skip').hidden = false; ask(); };
     opts.onComplete?.(acc);
   }
 
@@ -265,6 +295,7 @@ export function mountDrill(root, opts) {
   $('#skip').onclick = () => {
     if (!q || locked) return;
     grade(q.cardId, 0); marks[n] = 'bad'; locked = true;
+    if (!missed) chooser?.missed(base);
     $('#fb').textContent = 'Answer: ' + q.answer; $('#fb').className = 'feedback bad';
     if (q.check && q.kind === 'play' && q.hint === undefined) { /* nothing */ }
     n++; tally(); setTimeout(ask, 2000);
