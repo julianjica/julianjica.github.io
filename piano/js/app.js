@@ -1,9 +1,10 @@
 // App shell: router, MIDI status, sound routing, service worker.
 import { input, connectMIDI } from './input.js';
 import { noteStart, noteStop } from './audio.js';
-import { get } from './store.js';
+import { get, currentProfile, profiles } from './store.js';
 import { session } from './session.js';
 import * as V from './views/screens.js';
+import { paintChip } from './views/screens.js';
 
 const view = document.getElementById('view');
 let cleanup = null;
@@ -14,12 +15,18 @@ function route() {
   const parts = path.split('/').filter(Boolean);
   if (typeof cleanup === 'function') { try { cleanup(); } catch (e) { console.error(e); } }
   cleanup = null;
-  const nav = { today: 'today', session: 'today', path: 'path', level: 'path', item: 'path', practice: 'practice', drill: 'practice', gen: 'practice', improv: 'practice', review: 'today', break: 'today', pieces: 'pieces', piece: 'pieces', progress: 'progress', settings: 'settings', connect: 'settings' }[parts[0]] || 'today';
+  const nav = { today: 'today', session: 'today', path: 'path', level: 'path', item: 'path', practice: 'practice', drill: 'practice', gen: 'practice', improv: 'practice', review: 'today', break: 'today', pieces: 'pieces', piece: 'pieces', progress: 'progress', settings: 'settings', connect: 'settings', who: 'who' }[parts[0]] || 'today';
   const navKey = session.active() && ['item', 'gen', 'piece', 'drill', 'review', 'break', 'improv'].includes(parts[0]) ? 'today' : nav;
   document.querySelectorAll('[data-nav]').forEach((a) => (a.dataset.nav === navKey ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
 
+  // Who's practising: ask when nobody is chosen, and once per app launch when several people share the tablet.
+  const needPick = !currentProfile() || (profiles().length > 1 && !sessionStorage.getItem('keyed.picked'));
+  if (needPick && parts[0] !== 'who') { location.replace('#/who'); return; }
+  paintChip();
+
   try {
     switch (parts[0]) {
+      case 'who': V.whoView(view); break;
       case 'session': if (parts[1] === 'next') session.next(); else session.start(+parts[1]); return;
       case 'path': V.pathView(view); break;
       case 'level': V.levelView(view, parts[1]); break;

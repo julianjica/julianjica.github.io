@@ -79,6 +79,26 @@ button, input, select { font: inherit; color: inherit; }
   margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-sm);
   color: var(--cover-dim); text-decoration: none; font-size: var(--fs-2); border: 1px solid rgba(255,255,255,.14);
 }
+/* Person chip and Who's playing */
+.who-chip { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-sm); color: var(--cover-ink); text-decoration: none; font-weight: 700; font-size: var(--fs-2); }
+.who-chip[hidden] { display: none; }
+.who-chip:hover, .who-chip[aria-current] { background: rgba(255,255,255,.08); }
+.who-chip:not([hidden]) + .midi-status { margin-top: 0; }
+.who-chip .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.av { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 15px; box-shadow: 0 0 0 2px rgba(255,255,255,.55); }
+.who { max-width: 1000px; }
+.who-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+.who-card { background: var(--paper); border: 1px solid var(--line-2); border-radius: var(--r); box-shadow: var(--shadow); padding: 20px; display: grid; gap: 12px; align-content: start; }
+.who-card.is-current { border-color: var(--cover); }
+.who-card .av { width: 64px; height: 64px; font-size: 28px; box-shadow: none; }
+.who-pick { all: unset; cursor: pointer; display: grid; gap: 8px; justify-items: start; margin: -20px; padding: 20px; border-radius: var(--r); }
+.who-pick:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.who-pick .nm { font-size: var(--fs-5); font-weight: 700; color: var(--ink); }
+.who-pick .sum { font-size: var(--fs-2); color: var(--ink-2); }
+.who-add { background: var(--plate-2); box-shadow: none; border-style: dashed; border-color: var(--plate-deep); }
+.who-add input, .who-card .field input { min-height: 48px; font: inherit; font-size: var(--fs-3); padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: #fff; color: var(--ink); }
+.who-confirm { margin: 0; font-size: var(--fs-2); }
+.who-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .midi-status .dot { width: 10px; height: 10px; border-radius: 50%; background: #7d93a6; flex: none; }
 .midi-status.is-on { color: var(--cover-ink); }
 .midi-status.is-on .dot { background: #5fc28d; box-shadow: 0 0 0 3px rgba(95,194,141,.22); }
@@ -338,7 +358,8 @@ dialog.sheet form { margin-top: 18px; display: flex; justify-content: flex-end; 
 
 /* Focus mode while playing: the rail shrinks to icons so the music gets the room. */
 .focus .shell { grid-template-columns: 76px 1fr; }
-.focus .brand span, .focus .rail ul a span, .focus .midi-status .label { display: none; }
+.focus .brand span, .focus .rail ul a span, .focus .midi-status .label, .focus .who-chip .label { display: none; }
+.focus .who-chip { justify-content: center; padding: 10px 0; }
 .focus .rail ul a { justify-content: center; padding: 13px 0; }
 .focus .midi-status { justify-content: center; }
 
@@ -367,6 +388,8 @@ dialog.sheet form { margin-top: 18px; display: flex; justify-content: flex-end; 
 @media (max-width: 1000px) {
   .shell { grid-template-columns: 76px 1fr; }
   .brand span, .rail ul a span { display: none; }
+  .who-chip .label { display: none; }
+  .who-chip { justify-content: center; padding: 10px 0; }
   .rail ul a { justify-content: center; padding: 13px 0; }
   .midi-status .label { display: none; }
   .midi-status { justify-content: center; }

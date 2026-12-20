@@ -1,5 +1,5 @@
 // Offline support: serve the app from cache, refresh it in the background.
-const CACHE = 'keyed-v4';
+const CACHE = 'keyed-v5';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'lib/vexflow.js',
   'fonts/atkinson-400.woff2', 'fonts/atkinson-700.woff2', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',

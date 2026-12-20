@@ -1,6 +1,34 @@
-// Persistent state in localStorage, with export/import.
+// Persistent state in localStorage, one record per person (profile), with export/import.
+//   keyed.profiles   -> { list: [{ id, name, color, created }], current }
+//   keyed.p.<id>     -> that person's progress, plan, review cards and settings
+// The single-user record from before profiles (keyed.v1) becomes the first profile and is left in place as a backup.
 
-const KEY = 'keyed.v1';
+const REG = 'keyed.profiles';
+const LEGACY = 'keyed.v1';
+const keyFor = (id) => `keyed.p.${id}`;
+export const PROFILE_COLORS = ['#24405a', '#2c7650', '#9a5d08', '#5b4a86', '#2f6f73', '#7a4a2a'];
+
+function readReg() {
+  try {
+    const r = JSON.parse(localStorage.getItem(REG));
+    if (r && Array.isArray(r.list)) return r;
+  } catch { /* fall through */ }
+  const r = { list: [], current: null };
+  const legacy = localStorage.getItem(LEGACY);
+  if (legacy) {
+    const id = newId();
+    localStorage.setItem(keyFor(id), legacy);
+    r.list.push({ id, name: 'Me', color: 0, created: Date.now() });
+    r.current = id;
+  }
+  localStorage.setItem(REG, JSON.stringify(r));
+  return r;
+}
+function writeReg() { localStorage.setItem(REG, JSON.stringify(reg)); }
+function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+let reg = readReg();
+if (reg.current && !reg.list.some((p) => p.id === reg.current)) { reg.current = reg.list[0]?.id || null; writeReg(); }
 
 const DEFAULT = () => ({
   version: 1,
@@ -26,8 +54,9 @@ let state = load();
 const listeners = new Set();
 
 function load() {
+  if (!reg.current) return DEFAULT();
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(keyFor(reg.current));
     if (!raw) return DEFAULT();
     return merge(DEFAULT(), JSON.parse(raw));
   } catch {
@@ -43,10 +72,60 @@ function merge(base, saved) {
 let saveTimer = null;
 export function save() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.warn('save failed', e); }
-  }, 150);
+  saveTimer = setTimeout(flush, 150);
   listeners.forEach((fn) => fn(state));
+}
+
+let frozen = false; // set while switching person, so nothing is written under the wrong profile
+function flush() {
+  clearTimeout(saveTimer);
+  if (!reg.current || frozen) return;
+  try { localStorage.setItem(keyFor(reg.current), JSON.stringify(state)); } catch (e) { console.warn('save failed', e); }
+}
+window.addEventListener('pagehide', flush);
+
+// ---------- profiles ----------
+export const profiles = () => reg.list.slice();
+export const currentProfile = () => reg.list.find((p) => p.id === reg.current) || null;
+
+/** Raw saved record of any profile, for the picker's summary line. */
+export function profileData(id) {
+  if (id === reg.current) return state;
+  try { return merge(DEFAULT(), JSON.parse(localStorage.getItem(keyFor(id)) || '{}')); } catch { return DEFAULT(); }
+}
+
+export function addProfile(name) {
+  const used = new Set(reg.list.map((p) => p.color));
+  const color = PROFILE_COLORS.findIndex((_, i) => !used.has(i));
+  const p = { id: newId(), name: name.trim().slice(0, 30), color: color < 0 ? reg.list.length % PROFILE_COLORS.length : color, created: Date.now() };
+  localStorage.setItem(keyFor(p.id), JSON.stringify(DEFAULT()));
+  reg.list.push(p);
+  writeReg();
+  return p.id;
+}
+export function renameProfile(id, name) {
+  const p = reg.list.find((x) => x.id === id);
+  if (p && name.trim()) { p.name = name.trim().slice(0, 30); writeReg(); }
+}
+/** Deletes a person and all their progress. Returns true if it was the active profile. */
+export function deleteProfile(id) {
+  const wasCurrent = id === reg.current;
+  if (wasCurrent) { clearTimeout(saveTimer); frozen = true; }
+  localStorage.removeItem(keyFor(id));
+  reg.list = reg.list.filter((p) => p.id !== id);
+  if (wasCurrent) reg.current = null;
+  writeReg();
+  return wasCurrent;
+}
+/** Switches person. Saves the current one first, then reloads the app so every screen starts clean. */
+export function useProfile(id, to = '#/today') {
+  flush();
+  frozen = true;
+  reg.current = id;
+  writeReg();
+  sessionStorage.setItem('keyed.picked', '1');
+  location.hash = to;
+  location.reload();
 }
 
 export const get = () => state;
@@ -71,7 +150,8 @@ export function exportJSON() {
   const blob = new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `keyed-progress-${today()}.json`;
+  const who = (currentProfile()?.name || 'progress').replace(/[^\w-]+/g, '-').toLowerCase();
+  a.download = `keyed-${who}-${today()}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }

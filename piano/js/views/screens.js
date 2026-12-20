@@ -1,7 +1,7 @@
-// Screens: Today, Path, items, review, pieces, progress, settings, connect, break, improvise.
+// Screens: Who's playing, Today, Path, items, review, pieces, progress, settings, connect, break, improvise.
 import { LEVELS, ALL, item, piece, isDone, nextItem, currentLevel, levelProgress, unitProgress, levelOpen, exerciseFor, PIECES, hash } from '../course.js';
 import { todaysPlan, markBlock, keysForLevel } from '../planner.js';
-import { get, update, streak, today, exportJSON, importJSON, reset, addMinutes } from '../store.js';
+import { get, update, streak, today, exportJSON, importJSON, reset, addMinutes, profiles, currentProfile, profileData, addProfile, renameProfile, deleteProfile, useProfile, PROFILE_COLORS } from '../store.js';
 import { stats as srsStats, dueCards, grade } from '../srs.js';
 import { input, connectMIDI } from '../input.js';
 import { generate } from '../generators.js';
@@ -369,15 +369,20 @@ export function settingsView(root) {
         <button class="btn" id="test">${icon('sound')}<span>Test sound</span></button>
       </div>
       <div class="panel" style="padding:18px 22px">
-        <h3>Your progress</h3>
+        <h3>Profile: ${esc(currentProfile()?.name || '')}</h3>
+        <p class="muted small">These settings and all progress belong to this person. Others who share the tablet have their own.</p>
+        <a class="btn" href="#/who">Switch person or edit profiles</a>
+      </div>
+      <div class="panel" style="padding:18px 22px">
+        <h3>${esc(currentProfile()?.name || 'Your')}’s progress</h3>
         <p class="muted small">Progress is stored on this tablet in Chrome. Clearing Chrome’s site data erases it, so export a backup now and then.</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="exp">Export backup</button>
         <label class="btn" for="imp">Import backup</label><input type="file" id="imp" accept="application/json" hidden></div>
       </div>
       <div class="panel" style="padding:18px 22px">
         <h3>Start over</h3>
-        <p class="muted small">Erase all progress on this device. Export first if you might want it back.</p>
-        <button class="btn danger" id="rst">Erase all progress</button>
+        <p class="muted small">Erase ${esc(currentProfile()?.name || 'this profile')}’s progress and start from Level 1. Other profiles are not touched. Export first if you might want it back.</p>
+        <button class="btn danger" id="rst">Erase this profile’s progress</button>
       </div>
     </div>
   </section>`;
@@ -390,7 +395,7 @@ export function settingsView(root) {
   $('#test').onclick = () => [60, 64, 67, 72].forEach((m, i) => playNote(m, { when: audio().currentTime + i * 0.2, duration: 0.6 }));
   $('#exp').onclick = exportJSON;
   $('#imp').onchange = async (e) => { try { await importJSON(e.target.files[0]); toast('Progress restored.'); } catch (err) { toast(err.message); } };
-  $('#rst').onclick = () => { if (confirm('Erase all progress on this tablet? This cannot be undone.')) { reset(); toast('Progress erased.'); location.hash = '#/today'; } };
+  $('#rst').onclick = () => { if (confirm(`Erase all of ${currentProfile()?.name || 'this profile'}’s progress? This cannot be undone.`)) { reset(); toast('Progress erased.'); location.hash = '#/today'; } };
 }
 
 // ---------------- Connect ----------------
@@ -542,4 +547,89 @@ export function improvView(root, level, it = null, banner = session.banner(), ba
   $('#fast').onclick = () => { tempo = Math.min(160, tempo + 6); $('#bpm').textContent = `${tempo} bpm`; if (met) startGroove(); };
   if (it) $('#done').onclick = () => { update((s) => { s.items[it.id] = { ...(s.items[it.id] || {}), done: true }; }); toast('Marked as done.'); if (session.active() && !inNewBlock()) session.next(); else { const n = nextAfter(it.id); if (n) location.hash = `#/item/${n.id}`; } };
   return () => { stopGroove(); off(); kb.destroy(); keepAwake(false); addMinutes((performance.now() - t0) / 60000); };
+}
+
+// ---------------- Who's playing ----------------
+function profileSummary(id) {
+  const d = profileData(id);
+  const done = Object.values(d.items || {}).filter((x) => x && x.done).length;
+  let n = 0;
+  const day = new Date();
+  if (!(d.log || {})[today(day)]) day.setDate(day.getDate() - 1);
+  while ((d.log || {})[today(day)] > 0) { n++; day.setDate(day.getDate() - 1); }
+  if (!done && !Object.keys(d.log || {}).length) return 'Not started yet';
+  return `${done} step${done === 1 ? '' : 's'} done${n ? ` · ${n}-day streak` : ''}`;
+}
+
+export function whoView(root) {
+  let managing = false;
+  let confirmId = null;
+  const paint = () => {
+    const list = profiles();
+    const cur = currentProfile();
+    root.innerHTML = `
+    <section class="page who">
+      <div class="page-head"><div><h1>${list.length ? 'Who’s playing?' : 'Who’s learning?'}</h1>
+        <p>${list.length ? 'Each person has their own path, daily plan, reviews and settings.' : 'Add your name to start. Everyone who shares this tablet gets their own profile and progress.'}</p>
+        ${!managing && list.some((p) => p.name === 'Me') ? '<p>Your earlier progress is in “Me”. Tap <b>Edit profiles</b> to put your name on it.</p>' : ''}</div>
+        ${list.length ? `<button class="btn" id="manage" aria-pressed="${managing}">${managing ? 'Done' : 'Edit profiles'}</button>` : ''}
+      </div>
+      <div class="who-grid">
+        ${list.map((p) => `
+          <div class="who-card${cur && cur.id === p.id ? ' is-current' : ''}" data-id="${p.id}">
+            ${managing ? `
+              <span class="av" style="background:${PROFILE_COLORS[p.color] || PROFILE_COLORS[0]}">${esc(p.name.slice(0, 1).toUpperCase())}</span>
+              ${confirmId === p.id ? `
+                <p class="who-confirm"><b>Delete ${esc(p.name)}?</b> All of this profile’s progress is erased. This can’t be undone.</p>
+                <div class="who-actions"><button class="btn danger" data-del-yes="${p.id}">Delete ${esc(p.name)}</button><button class="btn" data-del-no>Cancel</button></div>`
+              : `
+                <div class="field"><label for="nm-${p.id}">Name</label><input id="nm-${p.id}" data-rename="${p.id}" value="${esc(p.name)}" maxlength="30" autocomplete="off"></div>
+                <button class="btn danger" data-del="${p.id}">Delete profile</button>`}`
+            : `
+              <button class="who-pick" data-pick="${p.id}">
+                <span class="av" style="background:${PROFILE_COLORS[p.color] || PROFILE_COLORS[0]}">${esc(p.name.slice(0, 1).toUpperCase())}</span>
+                <span class="nm">${esc(p.name)}</span>
+                <span class="sum">${esc(profileSummary(p.id))}</span>
+              </button>`}
+          </div>`).join('')}
+        ${managing ? '' : `
+          <form class="who-card who-add" id="addForm">
+            <label for="newName"><b>${list.length ? 'Add a person' : 'Your name'}</b></label>
+            <input id="newName" maxlength="30" autocomplete="off" placeholder="Name" required>
+            <button class="btn primary">${list.length ? 'Add and start' : 'Start'}</button>
+          </form>`}
+      </div>
+    </section>`;
+    const $ = (q) => root.querySelector(q);
+    $('#manage') && ($('#manage').onclick = () => { managing = !managing; confirmId = null; paint(); });
+    root.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = () => useProfile(b.dataset.pick); });
+    root.querySelectorAll('[data-rename]').forEach((inp) => { inp.onchange = () => { renameProfile(inp.dataset.rename, inp.value); paintChip(); }; });
+    root.querySelectorAll('[data-del]').forEach((b) => { b.onclick = () => { confirmId = b.dataset.del; paint(); }; });
+    root.querySelectorAll('[data-del-no]').forEach((b) => { b.onclick = () => { confirmId = null; paint(); }; });
+    root.querySelectorAll('[data-del-yes]').forEach((b) => {
+      b.onclick = () => {
+        const wasCurrent = deleteProfile(b.dataset.delYes);
+        confirmId = null;
+        if (wasCurrent) { location.hash = '#/who'; location.reload(); return; }
+        if (!profiles().length) managing = false;
+        paint();
+      };
+    });
+    const form = $('#addForm');
+    if (form) form.onsubmit = (e) => { e.preventDefault(); const name = $('#newName').value.trim(); if (name) useProfile(addProfile(name), '#/today'); };
+  };
+  paint();
+}
+
+/** The person chip in the rail. */
+export function paintChip() {
+  const el = document.getElementById('whoChip');
+  if (!el) return;
+  const p = currentProfile();
+  el.hidden = !p;
+  if (!p) return;
+  el.querySelector('.av').textContent = p.name.slice(0, 1).toUpperCase();
+  el.querySelector('.av').style.background = PROFILE_COLORS[p.color] || PROFILE_COLORS[0];
+  el.querySelector('.label').textContent = p.name;
+  el.title = `${p.name}: switch person`;
 }
