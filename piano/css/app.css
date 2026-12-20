@@ -190,7 +190,7 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 .read-card { padding: 28px 32px; }
 
 /* ---------- Player ---------- */
-.player { display: grid; grid-template-rows: auto 1fr auto; height: 100dvh; }
+.player { display: grid; grid-template-rows: auto 1fr auto; grid-template-columns: minmax(0, 1fr); height: 100dvh; }
 .player-bar { display: flex; align-items: center; gap: 14px; padding: 12px 22px; background: var(--paper); border-bottom: 1px solid var(--line-2); flex-wrap: wrap; }
 .player-bar .title { flex: 1 1 220px; min-width: 0; }
 .player-bar .title h1 { font-size: var(--fs-4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -346,6 +346,17 @@ dialog.sheet form { margin-top: 18px; display: flex; justify-content: flex-end; 
   .player .kb { height: 180px; }
 }
 .tempo .brk { display: none; }
+.tempo .ladder { min-width: 0; }
+.tempo .mode-line { display: none; font-size: var(--fs-2); color: var(--ink-2); }
+.tempo .mode-line b { color: var(--ink); }
+/* Folded while playing: one line, the beat lights and the help button. */
+.player.running .tempo { display: flex; gap: 16px; align-items: center; }
+.player.running .tempo > :not(.mode-line):not(.beats):not(.tempo-tools),
+.player.running .tempo-tools > :not(.help),
+.player.running .tempo-note { display: none; }
+.player.running .tempo .mode-line { display: block; flex: 1; }
+.player.running .tempo.idle .beats { display: none; }
+.player.running .tempo .help { width: 40px; min-width: 40px; height: 40px; min-height: 40px; }
 @media (max-width: 1400px) {
   .tempo { display: flex; flex-wrap: wrap; gap: 8px 16px; }
   .tempo .tempo-tools { margin-left: auto; }

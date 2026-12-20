@@ -54,6 +54,7 @@ export function mountPlayer(root, opts) {
     </div>
     <div class="dock">
       <div class="tempo" id="tempo">
+        <div class="mode-line" id="modeLine"></div>
         <div class="readout">
           <div class="bpm"><b id="bpmNum"></b><span>beats per<br>minute</span></div>
           <div class="tname" id="tname"></div>
@@ -82,9 +83,22 @@ export function mountPlayer(root, opts) {
   const [lo, hi] = rangeFor(allMidis, 25);
   kb = keyboard($('#kb'), { lo, hi });
 
+  // Draw the score, shrinking it (never below printed-music size) so the next line is always in view.
   function draw() {
-    view = renderExercise($('#music'), ex, { hands: st.hands, maxBarsPerLine: 4 });
+    const o = { hands: st.hands, maxBarsPerLine: 4 };
+    view = renderExercise($('#music'), ex, o);
+    if (view.systems.length < 2) return;
+    const k = view.svg.clientWidth / view.width;
+    const sysPx = (view.systems[1].top - view.systems[0].top) * k;
+    const avail = $('#scoreWrap').clientHeight - $('#coach').offsetHeight - 24;
+    if (2 * sysPx + 16 > avail) {
+      const z = Math.max(0.95, (k * (avail - 16)) / (2 * sysPx));
+      if (z < k - 0.02) view = renderExercise($('#music'), ex, { ...o, zoom: z });
+    }
   }
+
+  // While playing, fold the speed panel down to one line to give the music the room.
+  function setRunning(on) { root.querySelector('.player').classList.toggle('running', on); }
 
   function placeCursor(box) {
     const k = view.svg.clientWidth / view.width;
@@ -92,11 +106,20 @@ export function mountPlayer(root, opts) {
     cursor.style.left = `${box.x * k}px`;
     cursor.style.top = `${box.top * k}px`;
     cursor.style.height = `${(box.bottom - box.top) * k}px`;
+    // Read-ahead: keep the current line at the top so the next line is visible below it.
+    // If both lines cannot fit, slide the next line into view during the last part of the current one.
     const wrap = $('#scoreWrap');
-    const y = box.top * k + scoreEl.offsetTop;
-    if (y < wrap.scrollTop + 20 || y + (box.bottom - box.top) * k > wrap.scrollTop + wrap.clientHeight - 20) {
-      wrap.scrollTo({ top: Math.max(0, y - 40), behavior: 'smooth' });
+    const off = scoreEl.offsetTop;
+    const i = view.systems.findIndex((sy) => Math.abs(sy.top - box.top) < 2);
+    const nxt = view.systems[i + 1];
+    let target = box.top * k + off - 12;
+    if (nxt) {
+      const needBottom = nxt.bottom * k + off + 12;
+      const lookAhead = (box.x * k) / view.svg.clientWidth > 0.7;
+      if (needBottom > target + wrap.clientHeight && lookAhead) target = Math.min(needBottom - wrap.clientHeight, box.top * k + off + 30);
     }
+    target = i <= 0 && target < off + 40 ? 0 : Math.max(0, target);
+    if (Math.abs(target - wrap.scrollTop) > 6) wrap.scrollTo({ top: target, behavior: 'smooth' });
   }
 
   function coach(msg, extra = '') {
@@ -133,6 +156,9 @@ export function mountPlayer(root, opts) {
     const plan = clickPlan(ex.time, st.bpm);
     $('#beats').innerHTML = Array.from({ length: plan.perBar }, (_, i) => `<i class="${i ? '' : 'one'}"></i>`).join('');
     if (listenMet) listenMet.bpm = plan.rate;
+    $('#modeLine').innerHTML = st.mode === 'wait' && !opts.sight
+      ? '<b>Learn mode:</b> no clock, the music waits for each note.'
+      : `<b>${st.bpm} bpm</b> · ${name.toLowerCase()} · goal ${ex.tempo}`;
     const note = $('#tempoNote');
     if (opts.sight) note.textContent = `Sight-reading runs once at ${st.bpm} bpm. Keep going through mistakes.`;
     else if (st.mode === 'wait') note.innerHTML = `<b>Learn mode has no clock:</b> the music waits for each note. The speed above is used when you switch to <em>With metronome</em>.`;
@@ -180,6 +206,7 @@ export function mountPlayer(root, opts) {
   function run(keepResult = false) {
     player?.stop();
     if (listenMet) stopListen();
+    setRunning(true);
     if (!keepResult) $('#result').innerHTML = '';
     else clearOnPlay = true;
     draw();
@@ -206,6 +233,7 @@ export function mountPlayer(root, opts) {
     $('#go').innerHTML = `${icon('play')}<span>Start</span>`;
     $('#countin').classList.remove('show');
     lightBeat(null);
+    setRunning(false);
   }
 
   function saveStage(patch) {
@@ -291,6 +319,7 @@ export function mountPlayer(root, opts) {
     if (id) update((s) => { s.items[id] = { ...(s.items[id] || {}), last: { acc: r.acc, bpm: st.bpm, mode: r.mode, at: Date.now() } }; });
     // Hands-free: in Learn mode, playing the first note again restarts.
     if (r.mode === 'wait' && !advance) setTimeout(() => { if (!player?.running) run(true); }, 600);
+    else setRunning(false);
     ladder();
     void minutes;
   }
