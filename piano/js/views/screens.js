@@ -371,6 +371,11 @@ export function settingsView(root) {
           <select id="dm">${[20, 30, 45, 60, 75, 90, 120].map((m) => `<option value="${m}" ${s.dailyMinutes === m ? 'selected' : ''}>${m} minutes</option>`).join('')}</select></div>
         <label class="toggle"><input type="checkbox" id="metro" ${s.metronome ? 'checked' : ''}> Metronome clicks in tempo mode</label>
         <div class="field"><label for="mv">Metronome volume</label><input type="range" id="mv" min="0.1" max="1" step="0.05" value="${s.metronomeVolume}"></div>
+        <div class="field"><label for="tm">Timing with the metronome</label>
+          <select id="tm">${[['relaxed', 'Relaxed: right notes count, timing is a tip'], ['standard', 'Standard: notes must land near the click'], ['strict', 'Strict: notes must land on the click']].map(([v, l]) => `<option value="${v}" ${(s.timing || 'relaxed') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <p class="muted small" id="tmHelp"></p>
+        <div class="field"><label for="cm">Position marker in the music</label>
+          <select id="cm">${[['glide', 'Glides along with the beat'], ['jump', 'Jumps from note to note']].map(([v, l]) => `<option value="${v}" ${(s.cursorMotion || 'glide') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       </div>
       <div class="panel" style="padding:18px 22px">
         <h3>Timing check</h3>
@@ -405,6 +410,15 @@ export function settingsView(root) {
   $('#dm').onchange = (e) => update((st) => { st.settings.dailyMinutes = +e.target.value; });
   $('#metro').onchange = (e) => update((st) => { st.settings.metronome = e.target.checked; });
   $('#mv').oninput = (e) => update((st) => { st.settings.metronomeVolume = +e.target.value; });
+  const TM_HELP = {
+    relaxed: 'Best when starting. A note counts if it is the right key at roughly the right moment (within about half a beat). Afterwards you get a tip if you tend to be early or late.',
+    standard: 'A note counts within about a third of a beat of the click, and is marked if it is noticeably early or late. Use it once Relaxed feels easy.',
+    strict: 'For polishing: a note counts only close to the click, and small slips are marked.',
+  };
+  const tmHelp = () => { $('#tmHelp').textContent = TM_HELP[$('#tm').value]; };
+  tmHelp();
+  $('#tm').onchange = (e) => { update((st) => { st.settings.timing = e.target.value; }); tmHelp(); };
+  $('#cm').onchange = (e) => update((st) => { st.settings.cursorMotion = e.target.value; });
   $('#sm').onchange = (e) => update((st) => { st.settings.soundWhenMidi = e.target.checked; });
   $('#ss').onchange = (e) => update((st) => { st.settings.screenSound = e.target.checked; });
   $('#test').onclick = () => [60, 64, 67, 72].forEach((m, i) => playNote(m, { when: audio().currentTime + i * 0.2, duration: 0.6 }));

@@ -40,6 +40,8 @@ const DEFAULT = () => ({
     metronome: true,
     metronomeVolume: 0.6,
     showNoteNames: false,
+    timing: 'relaxed',       // relaxed | standard | strict: how close to the click a note must land
+    cursorMotion: 'glide',   // glide | jump: how the position marker moves through the music
     midiInput: null,         // preferred device id
   },
   items: {},     // itemId -> { done, best: {acc, tempo}, attempts, stage, updated }

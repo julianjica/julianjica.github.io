@@ -101,10 +101,37 @@ export function mountPlayer(root, opts) {
   // While playing, fold the speed panel down to one line to give the music the room.
   function setRunning(on) { root.querySelector('.player').classList.toggle('running', on); }
 
+  // Glide: in time with the metronome the marker moves continuously with the beat instead of
+  // jumping from note to note. Boxes are cached per drawing.
+  let boxes = null, boxesFor = null;
+  const glide = () => (get().settings.cursorMotion || 'glide') === 'glide';
+  function stepBoxes() {
+    if (boxesFor !== view || !player) { boxes = player ? player.steps.map((s) => view.stepBox(s)) : []; boxesFor = view; }
+    return boxes;
+  }
+  function glideTo(beat) {
+    if (!glide() || !player?.running || st.mode !== 'tempo') return;
+    const steps = player.steps, bx = stepBoxes();
+    if (!steps.length) return;
+    let i = -1;
+    while (i + 1 < steps.length && steps[i + 1].beat <= beat) i++;
+    if (i < 0) return;   // count-in: the marker waits on the first note
+    const a = bx[i], b = bx[i + 1];
+    const span = steps[i + 1] ? steps[i + 1].beat - steps[i].beat : Math.max(steps[i].dur, 1);
+    const f = Math.max(0, Math.min(1, (beat - steps[i].beat) / span));
+    // Along the line towards the next note; at a line break, on to the end of this line.
+    const toX = b && Math.abs(b.top - a.top) < 2 ? b.x : a.right;
+    const k = view.svg.clientWidth / view.width;
+    cursor.style.left = `${(a.x + (toX - a.x) * f) * k}px`;
+  }
+
   function placeCursor(box) {
     const k = view.svg.clientWidth / view.width;
     cursor.hidden = false;
-    cursor.style.left = `${box.x * k}px`;
+    cursor.classList.toggle('glide', glide() && st.mode === 'tempo');
+    cursor.classList.toggle('ease', glide() && st.mode !== 'tempo');
+    if (!(glide() && st.mode === 'tempo' && player?.running)) cursor.style.left = `${box.x * k}px`;
+    else if (Math.abs(parseFloat(cursor.style.top) - box.top * k) > 2) cursor.style.left = `${box.x * k}px`;
     cursor.style.top = `${box.top * k}px`;
     cursor.style.height = `${(box.bottom - box.top) * k}px`;
     // Read-ahead: keep the current line at the top so the next line is visible below it.
@@ -220,6 +247,8 @@ export function mountPlayer(root, opts) {
       metronome: $('#metro').checked, volume: get().settings.metronomeVolume,
       accompany: true,
       onStep: (i, n, box) => placeCursor(box),
+      onProgress: (beat) => glideTo(beat),
+      timing: get().settings.timing || 'relaxed',
       onCount: (c) => { countEl.textContent = c || ''; countEl.classList.toggle('show', !!c); },
       onBeat: (b) => { if (player?.running) lightBeat(b); },
       onDone: done,
@@ -260,7 +289,11 @@ export function mountPlayer(root, opts) {
     const pass = r.acc >= 0.9;
     let testGoal = null;
     let verdict, next = null, cls = pass ? 'ok' : r.acc >= 0.75 ? 'late' : 'bad', advance = null;
-    const timing = r.mode === 'tempo' && r.hits ? ` · timing ±${r.timingMs} ms${Math.abs(r.biasMs) > 40 ? (r.biasMs > 0 ? ', a little late' : ', a little early') : ''}` : '';
+    const relaxed = (r.timing || 'relaxed') === 'relaxed';
+    const timing = r.mode === 'tempo' && r.hits && !relaxed ? ` · timing ±${r.timingMs} ms${Math.abs(r.biasMs) > 40 ? (r.biasMs > 0 ? ', a little late' : ', a little early') : ''}` : '';
+    // Relaxed timing: the score counts notes only; timing comes back as a friendly tip.
+    const tip = r.mode === 'tempo' && r.hits && relaxed && Math.abs(r.biasMs) > 60
+      ? `<p class="muted small" style="margin-top:6px">Tip: on average your notes came ${Math.abs(r.biasMs)} ms ${r.biasMs > 0 ? 'after' : 'before'} the click. That is normal when starting; try to land ${r.biasMs > 0 ? 'with' : 'with, not ahead of,'} the click. It does not affect your score.</p>` : '';
 
     if (opts.sight) {
       verdict = pass ? 'Clean reading. Tomorrow brings a new one.' : 'Good: you kept going. Accuracy grows with daily reading.';
@@ -307,7 +340,7 @@ export function mountPlayer(root, opts) {
     $('#result').innerHTML = `
       <div class="result ${cls}" role="status">
         <div class="score-big">${pct(r.acc)}<small>${r.hits} of ${r.total} notes${r.extras ? ` · ${r.extras} wrong key${r.extras > 1 ? 's' : ''}` : ''}${timing}</small></div>
-        <div class="verdict"><b>${esc(verdict)}</b></div>
+        <div class="verdict"><b>${esc(verdict)}</b>${tip}</div>
         <div class="actions">
           ${advance ? `<button class="btn primary" id="adv">${icon('next')}<span>${next && next !== st.bpm && r.mode === 'tempo' && !(pass && st.bpm >= ex.tempo) ? `Continue at ${next} bpm` : 'Continue'}</span></button>` : ''}
           ${testGoal ? `<button class="btn" id="goal">Test at ${ex.tempo} bpm</button>` : ''}

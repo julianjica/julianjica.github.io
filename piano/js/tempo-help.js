@@ -1,8 +1,15 @@
 // "How speed works": the explanation behind the tempo controls, shaped to the exercise in front of the learner.
 import { esc } from './ui.js';
 import { clickPlan } from './exercise.js';
+import { get } from './store.js';
 
 const BEAT_NOTE = { 2: 'half note', 4: 'quarter note', 8: 'dotted quarter note' };
+
+const timingLine = () => ({
+  relaxed: 'Timing is set to <em>Relaxed</em>: a right note counts if it lands within about half a beat of the click, and timing comes back as a tip, not a score.',
+  standard: 'Timing is set to <em>Standard</em>: a note counts within about a third of a beat of the click.',
+  strict: 'Timing is set to <em>Strict</em>: a note counts only close to the click.',
+})[get().settings.timing || 'relaxed'] + ' Change it in <a href="#/settings">Settings</a>.';
 
 export function tempoHelpHTML(ex, bpm) {
   const [top, bottom] = ex.time;
@@ -20,6 +27,7 @@ export function tempoHelpHTML(ex, bpm) {
         <li><strong>Listen first.</strong> Press <em>Listen</em> and count along aloud before you play.</li>
         <li><strong>Count-in.</strong> After Start, one bar of clicks plays and the big numbers count down. Your first note goes on the click after the countdown.</li>
         <li><strong>Land with the click,</strong> not after it. The result tells you if you ran early or late.</li>
+        <li><strong>How strict is it?</strong> ${timingLine()}</li>
         <li><strong>Marked late when you feel in time?</strong> Run the <a href="#/settings">timing check</a> in Settings once. It measures this tablet's delay so the app judges by the click you hear.</li>
         <li><strong>Keep going.</strong> If you miss a note, don’t stop. Rejoin on the next beat.</li>
       </ul>

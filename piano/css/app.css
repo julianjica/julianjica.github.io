@@ -468,3 +468,5 @@ dialog.sheet form { margin-top: 18px; display: flex; justify-content: flex-end; 
 /* ---------- Timing check ---------- */
 .tc-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
 .tc-status { margin-top: 12px; font-weight: 700; color: var(--cover); }
+.cursor.glide { transition: top .2s var(--ease); }
+.cursor.ease { transition: left .28s var(--ease), top .2s var(--ease); }

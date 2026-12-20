@@ -141,6 +141,7 @@ export class Player {
       if (!this.running) return;
       const now = performance.now();
       const beat = (now - this.t0) / this.msPerBeat;
+      this.o.onProgress?.(beat);
       // Cursor follows the beat.
       let cur = -1;
       for (let i = 0; i < this.steps.length; i++) if (this.steps[i].beat <= beat + 0.02) cur = i;
@@ -167,9 +168,23 @@ export class Player {
     const s = [...a].sort((x, y) => x - y);
     this.t0 = s[s.length >> 1];
   }
-  window() { return Math.max(160, Math.min(320, this.msPerBeat * 0.35)); }
-  // A note counts as on time within this many ms of the beat; beyond it, it is marked late or early.
-  clean() { return Math.max(100, Math.min(180, this.msPerBeat * 0.18)); }
+  // How far from the click a note may land and still count, and how far it may land and still be
+  // called "on time". Relaxed is for starters: the right note counts as long as it is in roughly the
+  // right place, and timing is advice, not part of the score.
+  window() {
+    const b = this.msPerBeat;
+    const t = this.o.timing || 'relaxed';
+    if (t === 'strict') return Math.max(100, Math.min(200, b * 0.25));
+    if (t === 'standard') return Math.max(160, Math.min(320, b * 0.35));
+    return Math.max(300, Math.min(650, b * 0.5));
+  }
+  clean() {
+    const b = this.msPerBeat;
+    const t = this.o.timing || 'relaxed';
+    if (t === 'strict') return Math.max(60, Math.min(110, b * 0.12));
+    if (t === 'standard') return Math.max(100, Math.min(180, b * 0.18));
+    return this.window();   // relaxed: any counted note is shown as fine
+  }
   onTempoNote({ midi, time }) {
     if (!this.running) return;
     const win = this.window();
@@ -216,7 +231,7 @@ export class Player {
     const result = {
       mode: this.o.mode, hands: this.o.hands, bpm: this.o.bpm,
       acc: Math.max(0, Math.min(1, acc)), hits: r.hits, misses: r.misses, extras: r.extras, total: r.total,
-      timingMs: Math.round(meanAbs), biasMs: Math.round(bias),
+      timingMs: Math.round(meanAbs), biasMs: Math.round(bias), timing: this.o.timing || 'relaxed',
       seconds: this.t0 ? (performance.now() - this.t0) / 1000 : 0,
     };
     this.stop();

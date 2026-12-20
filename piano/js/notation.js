@@ -187,7 +187,8 @@ export function renderExercise(container, ex, opts = {}) {
     stepBox(step) {
       const n = noteRefs[step.notes[0].staff][step.notes[0].idx];
       const s = sysOfNote(n);
-      return { x: n.getAbsoluteX() + 6, top: s.top, bottom: s.bottom };
+      const right = Math.max(...s.staves.map((st) => st.getX() + st.getWidth())) - 4;
+      return { x: n.getAbsoluteX() + 6, top: s.top, bottom: s.bottom, right };
     },
     mark(step, cls) {
       step.notes.forEach(({ staff, idx }) => {
