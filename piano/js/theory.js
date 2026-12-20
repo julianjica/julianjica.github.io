@@ -153,7 +153,7 @@ export function diatonicTriad(tonicMidi, degree, mode = 'major') {
 
 export function chordName(rootPc, quality, key = 'C') {
   const r = spell(60 + rootPc, key);
-  return r.letter + r.acc.replace('#', '♯').replace('b', '♭') + CHORDS[quality].sym;
+  return r.letter + r.acc.replaceAll('#', '♯').replaceAll('b', '♭') + CHORDS[quality].sym;
 }
 
 export const ROMAN = ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'];
@@ -191,9 +191,12 @@ export function parseMelody(str) {
   while ((m = re.exec(str))) {
     const d = m[2] ? parseFloat(m[2]) : 1;
     const finger = m[3] ? parseInt(m[3], 10) : undefined;
+    // names keep the author's spelling (A-flat stays A-flat even where the key would say G-sharp).
     if (m[1] === 'r') out.push({ notes: [], d, rest: true });
-    else if (m[1][0] === '[') out.push({ notes: m[1].slice(1, -1).trim().split(/\s+/).map(midiFromName), d, finger });
-    else out.push({ notes: [midiFromName(m[1])], d, finger });
+    else {
+      const names = m[1][0] === '[' ? m[1].slice(1, -1).trim().split(/\s+/) : [m[1]];
+      out.push({ notes: names.map(midiFromName), names, d, finger });
+    }
   }
   return out;
 }

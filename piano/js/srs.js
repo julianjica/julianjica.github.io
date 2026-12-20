@@ -13,6 +13,9 @@ export function grade(id, quality, meta = {}) {
   update((s) => {
     const now = Date.now();
     const c = s.cards[id] || { ivl: 0, ease: 2.5, reps: 0, lapses: 0, due: now, ...meta };
+    // A right answer moves the schedule on only when the card was due (or is new). Answering the
+    // same item again in a round, or practising early, must not push it months away.
+    if (quality >= 3 && s.cards[id] && c.due > now) { c.last = now; s.cards[id] = c; return; }
     if (quality < 3) {
       c.reps = 0;
       c.lapses++;
@@ -29,15 +32,19 @@ export function grade(id, quality, meta = {}) {
   });
 }
 
+// Only these cards can be shown again in review; anything else must not count as due.
+const REVIEWABLE = /^(note|int|chord|key|deg):|^ex:(?!gen:|piece:)/;
+export const reviewable = (id) => REVIEWABLE.test(id);
+
 export function dueCards(prefix = '', now = Date.now()) {
   return Object.entries(get().cards)
-    .filter(([id, c]) => id.startsWith(prefix) && c.due <= now)
+    .filter(([id, c]) => reviewable(id) && id.startsWith(prefix) && c.due <= now)
     .sort((a, b) => a[1].due - b[1].due)
     .map(([id, c]) => ({ id, ...c }));
 }
 
 export function stats() {
-  const all = Object.values(get().cards);
+  const all = Object.entries(get().cards).filter(([id]) => reviewable(id)).map(([, c]) => c);
   const now = Date.now();
   return {
     total: all.length,

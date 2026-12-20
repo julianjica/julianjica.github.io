@@ -5,7 +5,7 @@ import { input } from '../input.js';
 import { playNote, audio } from '../audio.js';
 import { grade, qualityFrom, card } from '../srs.js';
 import { noteName, midiFromName, isBlack, MAJOR_KEYS, MINOR_KEYS, CHORDS, INTERVALS, SCALES, chordNotes, pick, diatonicTriad } from '../theory.js';
-import { get, update, addMinutes } from '../store.js';
+import { get, update, practiceClock } from '../store.js';
 import { esc, icon, pct } from '../ui.js';
 
 const ROUND = 20;
@@ -36,7 +36,9 @@ export function picker(candidates) {
   return {
     next() {
       const now = Date.now();
-      const avoid = new Set(recent.slice(-Math.min(3, candidates.length - 1)));
+      // Avoid recent repeats, but leave the draw a real choice: with few items avoid only the last.
+      const N = candidates.length;
+      const avoid = new Set(N < 3 ? [] : recent.slice(N >= 6 ? -3 : -1));
       let c = null;
       const r = retry.findIndex((x) => x.at <= n && !avoid.has(x.c.cardId));
       if (r >= 0) c = retry.splice(r, 1)[0].c;
@@ -151,6 +153,7 @@ function degreeQs(p) {
           [1, 4, 5, 1].forEach((d, j) => diatonicTriad(tonic - 12, d).forEach((m) => playNote(m, { when: t + j * 0.55, duration: 0.5, velocity: 60 })));
           playNote(target, { when: t + 2.6, duration: 1.2, velocity: 90 });
         },
+        lead: 2.6,   // seconds from the start of the sound to the note being asked about
         hint: [tonic],
         check: (x) => ((x - target) % 12 + 12) % 12 === 0,
         answer: `Degree ${DEGREE_NAME[i]} (${noteName(target, key, false)})`,
@@ -177,7 +180,14 @@ export function questionFromCard(id) {
   try {
     if (type === 'note') return noteQ(a, +b);
     if (type === 'int') return intervalQ(a, +b);
-    if (type === 'chord') return chordQs({ qualities: [a] })[0];
+    if (type === 'chord') {
+      // Offer the chord kinds of the same family that this person has met, at least two.
+      const fam = ['maj', 'min', 'dim', 'aug'].includes(a) ? ['maj', 'min', 'dim', 'aug'] : ['maj7', 'dom7', 'min7', 'm7b5', 'dim7'];
+      if (!fam.includes(a)) return null;
+      const set = fam.filter((x) => x === a || card(`chord:${x}`));
+      for (const x of fam) if (set.length < 2 && !set.includes(x)) set.push(x);
+      return chordQs({ qualities: set }).find((c) => c.cardId === id) || null;
+    }
     if (type === 'key') return keySigQs({ maxAcc: 7, minor: a === 'min' }).find((q) => q.cardId === id) || null;
     if (type === 'deg') return degreeQs({ key: a })[+b - 1];
   } catch { /* unknown card */ }
@@ -189,10 +199,19 @@ export function questionFromCard(id) {
  */
 export function mountDrill(root, opts) {
   const qs = opts.questions;
+  if (!qs || !qs.length) {
+    root.innerHTML = `<section class="page"><div class="panel empty">This drill has no questions. <a href="${esc(opts.back || '#/practice')}">Back</a></div></section>`;
+    return () => {};
+  }
   const total = opts.mixed ? Math.min(qs.length, 30) : ROUND;
   let n = 0, right = 0, q = null, shownAt = 0, missed = false, locked = false;
   const marks = [];
   const t0 = performance.now();
+  const clock = practiceClock();
+  // Timers belong to this drill; they are cleared when it unmounts so they cannot act on the next screen.
+  let dead = false;
+  const timers = new Set();
+  const later = (fn, ms) => { const id = setTimeout(() => { timers.delete(id); if (!dead) fn(); }, ms); timers.add(id); };
   const chooser = opts.mixed ? null : picker(qs);
   let base = null;
 
@@ -242,7 +261,7 @@ export function mountDrill(root, opts) {
     $('#stage').innerHTML = '';
     if (q.show) q.show($('#stage'));
     $('#replay').hidden = !q.play;
-    if (q.play) setTimeout(() => q.play(), 250);
+    if (q.play) later(() => q.play(), 250);
     if (q.kbRange) {
       const [lo, hi] = q.kbRange;
       kb.destroy();
@@ -250,29 +269,31 @@ export function mountDrill(root, opts) {
     }
     kb.hint(q.hint || []);
     $('#choices').innerHTML = q.choices ? q.choices.map(([v, l]) => `<button class="btn" data-v="${esc(v)}">${esc(l)}</button>`).join('') : '';
-    shownAt = performance.now();
+    // Response time runs from when the asked-about sound starts, not from when the screen changed.
+    shownAt = performance.now() + (q.play ? 250 + (q.lead || 0) * 1000 : 0);
     tally();
   }
 
   function answer(val) {
     if (locked) return;
     const ok = q.check(val);
+    // Playing the given reference note (the root or the home note) to get your bearings is not an answer.
+    if (!ok && typeof val === 'number' && (q.hint || []).includes(val)) return;
     if (ok) {
       locked = true;
-      if (!missed) right++;
-      grade(q.cardId, missed ? 2 : qualityFrom(true, performance.now() - shownAt));
+      if (!missed) { right++; grade(q.cardId, qualityFrom(true, performance.now() - shownAt)); }   // a miss was already graded
       marks[n] = missed ? 'bad' : 'ok';
       $('#fb').textContent = (missed ? 'Now you have it: ' : 'Yes. ') + q.answer;
       $('#fb').className = 'feedback ok';
       n++;
-      setTimeout(ask, missed ? 1600 : 900);
+      later(ask, missed ? 1600 : 900);
     } else {
       if (!missed) { grade(q.cardId, 1); chooser?.missed(base); }
       missed = true;
       if (typeof val === 'number') kb.flash(val, 'is-bad');
       $('#fb').textContent = q.kind === 'choose' ? 'Not quite. Listen again.' : `Not that one${typeof val === 'number' ? ` (${noteName(val)})` : ''}. Try again.`;
       $('#fb').className = 'feedback bad';
-      if (q.play && q.kind === 'choose') setTimeout(() => q.play(), 500);
+      if (q.play && q.kind === 'choose') later(() => q.play(), 500);
     }
     tally();
   }
@@ -294,13 +315,13 @@ export function mountDrill(root, opts) {
   $('#replay').onclick = () => q?.play?.();
   $('#skip').onclick = () => {
     if (!q || locked) return;
-    grade(q.cardId, 0); marks[n] = 'bad'; locked = true;
-    if (!missed) chooser?.missed(base);
+    if (!missed) { grade(q.cardId, 0); chooser?.missed(base); }
+    marks[n] = 'bad'; locked = true;
     $('#fb').textContent = 'Answer: ' + q.answer; $('#fb').className = 'feedback bad';
     if (q.check && q.kind === 'play' && q.hint === undefined) { /* nothing */ }
-    n++; tally(); setTimeout(ask, 2000);
+    n++; tally(); later(ask, 2000);
   };
   ask();
 
-  return () => { off(); kb.destroy(); addMinutes((performance.now() - t0) / 60000); };
+  return () => { dead = true; timers.forEach(clearTimeout); off(); kb.destroy(); clock.stop(); };
 }

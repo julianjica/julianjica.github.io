@@ -84,6 +84,23 @@ function flush() {
 }
 window.addEventListener('pagehide', flush);
 
+// Practice time is counted by clocks that pause while the app is hidden, so time is logged
+// even if Android closes the app in the background (it does not reliably send pagehide).
+const clocks = new Set();
+export function practiceClock() {
+  const c = {
+    since: document.visibilityState === 'hidden' ? null : performance.now(),
+    bank() { if (c.since != null) { addMinutes((performance.now() - c.since) / 60000); c.since = null; } },
+    stop() { c.bank(); clocks.delete(c); },
+  };
+  clocks.add(c);
+  return c;
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { clocks.forEach((c) => c.bank()); flush(); }
+  else clocks.forEach((c) => { if (c.since == null) c.since = performance.now(); });
+});
+
 // ---------- profiles ----------
 export const profiles = () => reg.list.slice();
 export const currentProfile = () => reg.list.find((p) => p.id === reg.current) || null;
@@ -147,7 +164,7 @@ export function setItem(id, patch) {
 }
 
 export function exportJSON() {
-  const blob = new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ ...state, profileName: currentProfile()?.name || '' }, null, 1)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   const who = (currentProfile()?.name || 'progress').replace(/[^\w-]+/g, '-').toLowerCase();
@@ -156,15 +173,24 @@ export function exportJSON() {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
-export async function importJSON(file) {
-  const text = await file.text();
-  const data = JSON.parse(text);
-  if (!data || data.version !== 1 || typeof data.items !== 'object') throw new Error('This file is not a Keyed progress export.');
-  state = merge(DEFAULT(), data);
-  save();
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+/** Reads a backup file; returns the data without applying it. */
+export async function readBackup(file) {
+  let data;
+  try { data = JSON.parse(await file.text()); } catch { data = null; }
+  const ok = isObj(data) && data.version === 1 && isObj(data.items)
+    && ['cards', 'tempo', 'log', 'settings'].every((k) => data[k] === undefined || isObj(data[k]));
+  if (!ok) throw new Error('This file is not a Keyed progress export.');
+  return data;
+}
+export function applyBackup(data) {
+  const { profileName, ...rest } = data;
+  state = merge(DEFAULT(), rest);
+  save(); flush();
 }
 
-export function reset() { state = DEFAULT(); save(); }
+/** Starts this profile over; settings such as daily time, sound and the piano are kept. */
+export function reset() { const settings = state.settings; state = DEFAULT(); state.settings = settings; save(); }
 
 /** Practice streak in days, counting today if practised, else from yesterday. */
 export function streak() {

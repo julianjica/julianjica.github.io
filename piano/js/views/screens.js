@@ -1,7 +1,7 @@
 // Screens: Who's playing, Today, Path, items, review, pieces, progress, settings, connect, break, improvise.
 import { LEVELS, ALL, item, piece, isDone, nextItem, currentLevel, levelProgress, unitProgress, levelOpen, exerciseFor, PIECES, hash } from '../course.js';
 import { todaysPlan, markBlock, keysForLevel } from '../planner.js';
-import { get, update, streak, today, exportJSON, importJSON, reset, addMinutes, profiles, currentProfile, profileData, addProfile, renameProfile, deleteProfile, useProfile, PROFILE_COLORS } from '../store.js';
+import { get, update, streak, today, exportJSON, readBackup, applyBackup, reset, practiceClock, profiles, currentProfile, profileData, addProfile, renameProfile, deleteProfile, useProfile, PROFILE_COLORS } from '../store.js';
 import { stats as srsStats, dueCards, grade } from '../srs.js';
 import { input, connectMIDI } from '../input.js';
 import { generate } from '../generators.js';
@@ -165,7 +165,6 @@ export function itemView(root, id) {
     </section>`;
     root.querySelector('#done').onclick = () => {
       update((s) => { s.items[id] = { ...(s.items[id] || {}), done: true }; });
-      grade(`read:${id}`, 4);
       const n = nextAfter(id);
       if (session.active() && !inNewBlock()) session.next(); else if (n) location.hash = `#/item/${n.id}`;
     };
@@ -252,7 +251,7 @@ export function practiceView(root) {
     ['read', 'Note reading: treble', 'Name and play notes on the treble staff.', `#/drill/noteReading?p=${enc({ clef: 'treble', range: ['C4', 'C6'] })}`],
     ['read', 'Note reading: bass', 'Name and play notes on the bass staff.', `#/drill/noteReading?p=${enc({ clef: 'bass', range: ['C2', 'C4'] })}`],
     ['read', 'Note reading: grand staff with sharps & flats', 'Both clefs, ledger lines, accidentals.', `#/drill/noteReading?p=${enc({ clef: 'grand', range: ['A2', 'E5'], accidentals: true })}`],
-    ['read', 'Key signatures', 'Recognise all 15 major key signatures.', `#/drill/keySignatures?p=${enc({ maxAcc: 7 })}`],
+    ['read', 'Key signatures', 'Recognise every major key signature.', `#/drill/keySignatures?p=${enc({ maxAcc: 7 })}`],
     ['ear', 'Intervals by ear', 'Hear two notes and find the second.', `#/drill/intervals?p=${enc({ set: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], mode: 'up' })}`],
     ['ear', 'Chord qualities by ear', 'Major, minor, diminished, augmented, sevenths.', `#/drill/chords?p=${enc({ qualities: ['maj', 'min', 'dim', 'aug', 'dom7', 'maj7', 'min7'] })}`],
     ['ear', 'Scale degrees by ear', 'Hear a note in a key and play it back.', `#/drill/scaleDegrees?p=${enc({ key: 'C' })}`],
@@ -353,7 +352,7 @@ export function progressView(root) {
         <div class="stat-row"><span>Due now</span><b>${sr.due}</b></div>
         <div class="stat-row"><span>Stable (3+ weeks between reviews)</span><b>${sr.learned}</b></div>
         <h3 style="margin:18px 0 8px">Recently mastered</h3>
-        ${tempos.length ? tempos.reverse().map(([id, v]) => { const it = item(id); return `<div class="stat-row"><span>${esc(it ? it.title || (piece(it.pieceId) || {}).title : id)}</span><b>${v.best.tempo} bpm</b></div>`; }).join('') : '<p class="muted small">Mastered exercises appear here with their tempo.</p>'}
+        ${tempos.length ? tempos.reverse().map(([id, v]) => { const it = item(id); return `<div class="stat-row"><span>${esc(it ? it.title || (piece(it.pieceId) || {}).title : id)}</span><b>${esc(String(v.best.tempo))} bpm</b></div>`; }).join('') : '<p class="muted small">Mastered exercises appear here with their tempo.</p>'}
       </div>
     </div>
   </section>`;
@@ -410,7 +409,20 @@ export function settingsView(root) {
   $('#ss').onchange = (e) => update((st) => { st.settings.screenSound = e.target.checked; });
   $('#test').onclick = () => [60, 64, 67, 72].forEach((m, i) => playNote(m, { when: audio().currentTime + i * 0.2, duration: 0.6 }));
   $('#exp').onclick = exportJSON;
-  $('#imp').onchange = async (e) => { try { await importJSON(e.target.files[0]); toast('Progress restored.'); } catch (err) { toast(err.message); } };
+  $('#imp').onchange = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';   // so choosing the same file again still works
+    if (!file) return;
+    try {
+      const data = await readBackup(file);
+      const me = currentProfile()?.name || 'this profile';
+      const from = data.profileName ? `${data.profileName}’s backup` : 'this backup';
+      if (!confirm(`Replace ${me}’s progress with ${from}? ${me}’s current progress will be lost.`)) return;
+      applyBackup(data);
+      toast('Progress restored.');
+      location.hash = '#/progress';
+    } catch (err) { toast(err.message); }
+  };
   $('#rst').onclick = () => { if (confirm(`Erase all of ${currentProfile()?.name || 'this profile'}’s progress? This cannot be undone.`)) { reset(); toast('Progress erased.'); location.hash = '#/today'; } };
   return mountTimingCheck($('#timingCheck'));
 }
@@ -507,7 +519,7 @@ export function improvView(root, level, it = null, banner = session.banner(), ba
   const scaleRoot = minorish && scaleName !== 'blues' ? tonicPc + 2 : tonicPc; // dorian on ii
   const scalePcs = SCALES[scaleName].map((s) => (scaleRoot + s) % 12);
   const names = scalePcs.map((pc) => noteName(60 + pc, key, false)).join(' ');
-  const t0 = performance.now();
+  const clock = practiceClock();
 
   root.innerHTML = `${banner}
   <section class="page">
@@ -563,7 +575,7 @@ export function improvView(root, level, it = null, banner = session.banner(), ba
   $('#slow').onclick = () => { tempo = Math.max(50, tempo - 6); $('#bpm').textContent = `${tempo} bpm`; if (met) startGroove(); };
   $('#fast').onclick = () => { tempo = Math.min(160, tempo + 6); $('#bpm').textContent = `${tempo} bpm`; if (met) startGroove(); };
   if (it) $('#done').onclick = () => { update((s) => { s.items[it.id] = { ...(s.items[it.id] || {}), done: true }; }); toast('Marked as done.'); if (session.active() && !inNewBlock()) session.next(); else { const n = nextAfter(it.id); if (n) location.hash = `#/item/${n.id}`; } };
-  return () => { stopGroove(); off(); kb.destroy(); keepAwake(false); addMinutes((performance.now() - t0) / 60000); };
+  return () => { stopGroove(); off(); kb.destroy(); keepAwake(false); clock.stop(); };
 }
 
 // ---------------- Who's playing ----------------

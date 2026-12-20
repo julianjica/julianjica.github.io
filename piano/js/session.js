@@ -6,7 +6,7 @@ let state = null; // { i, endsAt }
 
 export const session = {
   active: () => !!state,
-  current() { return state ? todaysPlan().blocks[state.i] : null; },
+  current() { return state ? todaysPlan().blocks[state.i] || null : null; },
   start(i) {
     const plan = todaysPlan();
     const b = plan.blocks[i];
@@ -27,6 +27,7 @@ export const session = {
     if (!state) return '';
     const plan = todaysPlan();
     const b = plan.blocks[state.i];
+    if (!b) { state = null; return ''; }   // the plan changed under us (new day, new daily time)
     const total = plan.blocks.length;
     return `<div class="session-bar" role="region" aria-label="Session">
       <span>Block ${state.i + 1} of ${total}</span><b>${esc(b.title)}</b><span class="grow"></span>

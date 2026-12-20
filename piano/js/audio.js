@@ -48,6 +48,8 @@ export function playNote(midi, { velocity = 80, when = 0, duration = null } = {}
   out.gain.exponentialRampToValueAtTime(v * 0.35, t + 0.25);
   out.gain.exponentialRampToValueAtTime(0.0008, t + decay);
   const stop = (at = ac.currentTime) => {
+    // Stopped before it started (e.g. accompaniment after Stop): never sound it.
+    if (at < t) { oscs.forEach((o) => { try { o.stop(at); } catch {} }); out.disconnect(); return; }
     const s = Math.max(at, t + 0.02);
     out.gain.cancelScheduledValues(s);
     out.gain.setTargetAtTime(0, s, 0.06);
@@ -124,6 +126,7 @@ export class Metronome {
   constructor({ bpm = 60, beatsPerBar = 4, volume = 0.6, audible = true, onBeat = null, onSchedule = null } = {}) {
     Object.assign(this, { bpm, beatsPerBar, volume, audible, onBeat, onSchedule });
     this.timer = null;
+    this.pending = [];
   }
   start(startAt = null) {
     const ac = audio();
@@ -138,7 +141,7 @@ export class Metronome {
         const at = audioToPerf(this.next);
         // Called as each click is scheduled (about 0.1 s ahead), with the time it will be heard.
         if (this.onSchedule && ac.state === 'running') this.onSchedule(b, at);
-        if (this.onBeat) setTimeout(() => this.onBeat(b, at), Math.max(0, at - performance.now()));
+        if (this.onBeat) { this.pending.push(setTimeout(() => this.onBeat(b, at), Math.max(0, at - performance.now()))); if (this.pending.length > 16) this.pending.shift(); }
         this.next += 60 / this.bpm;
         this.beat++;
       }
@@ -147,6 +150,6 @@ export class Metronome {
     this.timer = setInterval(tick, 25);
     return audioToPerf(this.t0);
   }
-  stop() { clearInterval(this.timer); this.timer = null; }
+  stop() { clearInterval(this.timer); this.timer = null; (this.pending || []).forEach(clearTimeout); this.pending = []; }
   get running() { return !!this.timer; }
 }

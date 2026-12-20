@@ -4,7 +4,11 @@ import { barsOf, barBeats } from './exercise.js';
 
 const VF = () => window.Vex.Flow;
 
-const DUR = { 4: 'w', 3: 'hd', 2: 'h', 1.5: 'qd', 1: 'q', 0.75: '8d', 0.5: '8', 0.375: '16d', 0.25: '16', 0.125: '32' };
+const DUR = { 4: 'w', 3.5: 'hdd', 3: 'hd', 2: 'h', 1.75: 'qdd', 1.5: 'qd', 1: 'q', 0.875: '8dd', 0.75: '8d', 0.5: '8', 0.375: '16d', 0.25: '16', 0.125: '32' };
+const dotsOf = (dur) => (/d+$/.exec(dur) || [''])[0].length;
+const attachDots = (F, note, dur) => { for (let i = 0; i < dotsOf(dur); i++) F.Dot.buildAndAttach([note], { all: true }); };
+// "Ab3" -> "ab/3": VexFlow key in the author's spelling.
+const vfName = (n) => { const m = /^([A-Ga-g])(#{1,2}|b{1,2}|)(-?\d)$/.exec(n); return m ? `${m[1].toLowerCase()}${m[2]}/${m[3]}` : null; };
 function vfDur(d) {
   const k = Object.keys(DUR).find((x) => Math.abs(parseFloat(x) - d) < 1e-6);
   return k ? DUR[k] : 'q';
@@ -22,15 +26,16 @@ function makeNote(ev, clef, key, opts) {
   if (ev.rest || !ev.notes.length) {
     note = new F.StaveNote({ clef, keys: [clef === 'bass' ? 'd/3' : 'b/4'], duration: dur + 'r' });
   } else {
-    const sorted = [...ev.notes].sort((a, b) => a - b);
-    note = new F.StaveNote({ clef, keys: sorted.map((m) => vfKey(m, key)), duration: dur, auto_stem: true });
+    const pairs = ev.notes.map((m, i) => ({ m, k: (ev.names && vfName(ev.names[i])) || vfKey(m, key) })).sort((a, b) => a.m - b.m);
+    const sorted = pairs.map((p) => p.m);
+    note = new F.StaveNote({ clef, keys: pairs.map((p) => p.k), duration: dur, auto_stem: true });
     if (ev.finger && opts.fingering) {
       const f = new F.FretHandFinger(String(ev.finger));
       f.setPosition(clef === 'bass' ? F.Modifier.Position.BELOW : F.Modifier.Position.ABOVE);
       note.addModifier(f, clef === 'bass' ? 0 : sorted.length - 1);
     }
   }
-  if (dur.endsWith('d')) F.Dot.buildAndAttach([note], { all: true });
+  attachDots(F, note, dur);
   return note;
 }
 
@@ -121,14 +126,16 @@ export function renderExercise(container, ex, opts = {}) {
         const v = new F.Voice({ num_beats: ex.time[0], beat_value: ex.time[1] }).setMode(F.Voice.Mode.SOFT);
         v.addTickables(notes);
         const groups = ex.time[1] === 8 ? [new F.Fraction(3, 8)] : undefined;
-        beams.push(...F.Beam.generateBeams(notes.filter((n) => !n.isRest()), groups ? { groups } : {}));
+        // Rests stay in the list so beam groups are counted from the right beats; beams break at them.
+        beams.push(...F.Beam.generateBeams(notes, groups ? { groups } : {}));
         voices.push({ v, stave });
         return v;
       };
       if (ts) build(tBars, 'treble', ts);
       if (bs) build(bBars, 'bass', bs);
       if (voices.length) {
-        F.Accidental.applyAccidentals(voices.map((x) => x.v), keySpec(ex.key));
+        // Each hand keeps its own accidentals: a sharp in one staff says nothing about the other.
+        voices.forEach(({ v }) => F.Accidental.applyAccidentals([v], keySpec(ex.key)));
         const fmt = new F.Formatter();
         voices.forEach(({ v }) => fmt.joinVoices([v]));
         const startX = Math.max(...voices.map(({ stave }) => stave.getNoteStartX()));
@@ -287,8 +294,8 @@ export function renderLine(container, o) {
       const [pitch, dur = 'q'] = core.split(':');
       const rest = pitch === 'r';
       const keys = rest ? [restKey] : pitch.split('+').map(asWritten);
-      const n = new F.StaveNote({ clef: cl, keys, duration: dur.replace('d', '') + (rest ? 'r' : ''), auto_stem: !rest });
-      if (dur.endsWith('d')) F.Dot.buildAndAttach([n], { all: true });
+      const n = new F.StaveNote({ clef: cl, keys, duration: dur + (rest ? 'r' : ''), auto_stem: !rest });
+      attachDots(F, n, dur);
       mods.forEach((m) => { if (ART[m]) n.addModifier(new F.Articulation(ART[m]).setPosition(m === 'fe' ? F.Modifier.Position.ABOVE : F.Modifier.Position.BELOW), 0); });
       n.__label = labs[li] || '';
       n.__above = ab[li] || '';
@@ -306,7 +313,8 @@ export function renderLine(container, o) {
   const v2 = b ? mkVoice(b.ticks) : null;
   F.Accidental.applyAccidentals([v1], key);
   if (v2) F.Accidental.applyAccidentals([v2], key);
-  const beams = [...F.Beam.generateBeams(a.notes), ...(b ? F.Beam.generateBeams(b.notes) : [])];
+  const bg = time && String(time).split('/')[1] === '8' ? { groups: [new F.Fraction(3, 8)] } : {};
+  const beams = [...F.Beam.generateBeams(a.notes, bg), ...(b ? F.Beam.generateBeams(b.notes, bg) : [])];
   const fmt = new F.Formatter();
   fmt.joinVoices([v1]);
   if (v2) fmt.joinVoices([v2]);

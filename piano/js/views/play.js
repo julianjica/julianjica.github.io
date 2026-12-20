@@ -5,7 +5,7 @@ import { Player } from '../player.js';
 import { nextTempo, tempoName, TEMPO_MARKS, TEMPO_GLOSS, clickPlan, handsAvailable } from '../exercise.js';
 import { Metronome } from '../audio.js';
 import { openTempoHelp } from '../tempo-help.js';
-import { get, update, addMinutes } from '../store.js';
+import { get, update, practiceClock } from '../store.js';
 import { input } from '../input.js';
 import { grade } from '../srs.js';
 import { esc, icon, seg, bindSeg, pct, keepAwake } from '../ui.js';
@@ -32,6 +32,7 @@ export function mountPlayer(root, opts) {
   };
   const s = get().settings;
   const t0 = performance.now();
+  const clock = practiceClock();
 
   root.innerHTML = `
   <section class="player">
@@ -203,7 +204,10 @@ export function mountPlayer(root, opts) {
     else coach('Press Start (or tap the sustain pedal). One bar of clicks counts you in.', ex.notes ? `<span>${esc(ex.notes)}</span>` : '');
   }
 
+  let restartTimer = null, mounted = true;
   function run(keepResult = false) {
+    clearTimeout(restartTimer);
+    if (!mounted) return;
     player?.stop();
     if (listenMet) stopListen();
     setRunning(true);
@@ -229,6 +233,7 @@ export function mountPlayer(root, opts) {
   }
 
   function stopRun() {
+    clearTimeout(restartTimer);
     player?.stop();
     $('#go').innerHTML = `${icon('play')}<span>Start</span>`;
     $('#countin').classList.remove('show');
@@ -259,7 +264,6 @@ export function mountPlayer(root, opts) {
 
     if (opts.sight) {
       verdict = pass ? 'Clean reading. Tomorrow brings a new one.' : 'Good: you kept going. Accuracy grows with daily reading.';
-      if (id) grade(`sight:${id}`, pass ? 4 : 2);
     } else if (r.mode === 'wait') {
       if (pass) {
         saveStage({ wait: true, secure: Math.max(stageState(st.hands).secure || 0, 0) });
@@ -318,7 +322,7 @@ export function mountPlayer(root, opts) {
     opts.onResult?.(r);
     if (id) update((s) => { s.items[id] = { ...(s.items[id] || {}), last: { acc: r.acc, bpm: st.bpm, mode: r.mode, at: Date.now() } }; });
     // Hands-free: in Learn mode, playing the first note again restarts.
-    if (r.mode === 'wait' && !advance) setTimeout(() => { if (!player?.running) run(true); }, 600);
+    if (r.mode === 'wait' && !advance) restartTimer = setTimeout(() => { if (mounted && st.mode === 'wait' && !player?.running) run(true); }, 600);
     else setRunning(false);
     ladder();
     void minutes;
@@ -351,14 +355,14 @@ export function mountPlayer(root, opts) {
   $('#metro').onchange = (e) => update((s) => { s.settings.metronome = e.target.checked; });
 
   const offPedal = input.on('pedal', ({ down }) => {
-    if (!down || player?.running) return;
+    if (!down || player?.running || document.getElementById('tempoHelp')?.open) return;
     const adv = $('#adv');
     if (adv) adv.click(); else if (st.mode === 'tempo') run();
   });
   let clearOnPlay = false;
   const offWrong = input.on('noteon', ({ midi }) => {
     if (clearOnPlay && player?.running) { clearOnPlay = false; $('#result').innerHTML = ''; }
-    if (!player?.running || st.mode !== 'wait') return;
+    if (!player?.running || st.mode !== 'wait' || ex.anyPitch) return;
     const step = player.steps[player.i];
     if (step && !step.notes.some((n) => n.midi === midi)) {
       coach(`You played ${noteName(midi, ex.key)}; the music asks for ${step.notes.map((n) => noteName(n.midi, ex.key)).join(' + ')}.`);
@@ -374,6 +378,8 @@ export function mountPlayer(root, opts) {
   if (st.mode === 'wait') run(); else maybeHelp();
 
   return () => {
+    mounted = false;
+    clearTimeout(restartTimer);
     player?.stop();
     listenMet?.stop();
     document.getElementById('tempoHelp')?.close();
@@ -383,6 +389,6 @@ export function mountPlayer(root, opts) {
     keepAwake(false);
     document.body.classList.remove('focus');
     delete document.body.dataset.practising;
-    addMinutes((performance.now() - t0) / 60000);
+    clock.stop();
   };
 }

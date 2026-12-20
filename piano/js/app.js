@@ -8,6 +8,8 @@ import { paintChip } from './views/screens.js';
 
 const view = document.getElementById('view');
 let cleanup = null;
+let updateReady = false;
+const CALM = new Set(['today', 'path', 'level', 'practice', 'pieces', 'progress', 'settings', 'connect', 'who']);
 
 function route() {
   const [path, qs] = (location.hash.slice(1) || '/today').split('?');
@@ -15,6 +17,8 @@ function route() {
   const parts = path.split('/').filter(Boolean);
   if (typeof cleanup === 'function') { try { cleanup(); } catch (e) { console.error(e); } }
   cleanup = null;
+  // A new version arrived: switch to it on the next move to a screen with nothing in progress.
+  if (updateReady && CALM.has(parts[0] || 'today')) { location.reload(); return; }
   const nav = { today: 'today', session: 'today', path: 'path', level: 'path', item: 'path', practice: 'practice', drill: 'practice', gen: 'practice', improv: 'practice', review: 'today', break: 'today', pieces: 'pieces', piece: 'pieces', progress: 'progress', settings: 'settings', connect: 'settings', who: 'who' }[parts[0]] || 'today';
   const navKey = session.active() && ['item', 'gen', 'piece', 'drill', 'review', 'break', 'improv'].includes(parts[0]) ? 'today' : nav;
   document.querySelectorAll('[data-nav]').forEach((a) => (a.dataset.nav === navKey ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
@@ -81,5 +85,12 @@ function boot() {
 if (window.Vex) boot(); else window.addEventListener('load', boot);
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return;   // first install: this page is already current
+    updateReady = true;
+    const here = (location.hash.slice(1) || '/today').split('?')[0].split('/').filter(Boolean)[0] || 'today';
+    if (CALM.has(here)) location.reload();
+  });
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }

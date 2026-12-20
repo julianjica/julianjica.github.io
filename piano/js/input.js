@@ -2,6 +2,7 @@
 
 const handlers = { noteon: new Set(), noteoff: new Set(), status: new Set(), pedal: new Set() };
 const held = new Set();
+let pedalDown = false;
 
 export const input = {
   on(type, fn) { handlers[type].add(fn); return () => handlers[type].delete(fn); },
@@ -43,7 +44,11 @@ function attach() {
       const t = msg.timeStamp || performance.now();
       if (cmd === 0x90 && d2 > 0) noteOn(d1, d2, 'midi', t);
       else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) noteOff(d1, 'midi', t);
-      else if (cmd === 0xb0 && d1 === 64) emit('pedal', { down: d2 >= 64, time: t });
+      else if (cmd === 0xb0 && d1 === 64) {
+        // Pedals send a stream of values; report only presses and releases.
+        const down = d2 >= 64;
+        if (down !== pedalDown) { pedalDown = down; emit('pedal', { down, time: t }); }
+      }
     };
   });
 }

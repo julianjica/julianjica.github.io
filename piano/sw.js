@@ -1,5 +1,7 @@
-// Offline support: serve the app from cache, refresh it in the background.
-const CACHE = 'keyed-v10';
+// Offline support: each version is one complete set of files, fetched fresh at install and
+// served from cache until the next version replaces it. Files are never updated one by one,
+// so the app can't end up running a mix of old and new modules.
+const CACHE = 'keyed-v12';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'lib/vexflow.js',
   'fonts/atkinson-400.woff2', 'fonts/atkinson-700.woff2', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
@@ -9,7 +11,7 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -18,7 +20,6 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(caches.open(CACHE).then(async (c) => {
     const hit = await c.match(e.request, { ignoreSearch: true });
-    const net = fetch(e.request).then((r) => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => hit);
-    return hit || net;
+    return hit || fetch(e.request);
   }));
 });

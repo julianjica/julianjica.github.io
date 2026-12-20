@@ -1,7 +1,7 @@
 // Builds today's interleaved practice session from the course position and the review queue.
 import { get, update, today } from './store.js';
 import { nextItem, currentLevel, ALL, isDone, PIECES, LEVELS } from './course.js';
-import { dueCards } from './srs.js';
+import { dueCards, stats } from './srs.js';
 
 const PLAN_V = 2; // bump when the plan format changes
 const CIRCLE = ['C', 'G', 'F', 'D', 'Bb', 'A', 'Eb', 'E', 'Ab', 'B', 'Db', 'F#'];
@@ -12,7 +12,10 @@ export function keysForLevel(n) {
   return CIRCLE.slice(0, count);
 }
 
-function dayIndex() { return Math.floor(Date.now() / 86400000); }
+// Days since 1970 by the tablet's local calendar, so the rotation changes at local midnight.
+function dayIndex() { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); }
+// Key for scale-degree drills: they come every third day, so rotate on that count.
+const earKey = (level) => { const k = keysForLevel(level); return k[Math.floor(dayIndex() / 3) % k.length]; };
 
 export function techniqueSpec(level) {
   const keys = keysForLevel(level);
@@ -38,12 +41,12 @@ export function earParams(level) {
   if (level <= 5) return [
     { drill: 'intervals', params: { set: [1, 2, 3, 4, 5, 6, 7, 8, 9, 12], mode: dayIndex() % 2 ? 'down' : 'up' } },
     { drill: 'chords', params: { qualities: ['maj', 'min', 'dim', 'aug'] } },
-    { drill: 'scaleDegrees', params: { key: keysForLevel(level)[dayIndex() % 3] } },
+    { drill: 'scaleDegrees', params: { key: earKey(level) } },
   ][dayIndex() % 3];
   return [
     { drill: 'intervals', params: { set: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], mode: 'harmonic' } },
     { drill: 'chords', params: { qualities: ['maj7', 'dom7', 'min7', 'm7b5', 'dim7'] } },
-    { drill: 'scaleDegrees', params: { key: keysForLevel(level)[dayIndex() % 12] } },
+    { drill: 'scaleDegrees', params: { key: earKey(level) } },
   ][dayIndex() % 3];
 }
 
@@ -91,7 +94,7 @@ export function buildPlan() {
   ].filter((b) => b.minutes > 0);
   // The first days: nothing to review and no notes to read yet. Give that time to new material.
   const doneCount = Object.values(s.items).filter((x) => x.done).length;
-  const hasCards = Object.keys(s.cards).length > 0;
+  const hasCards = stats().total > 0;
   const skip = new Set();
   if (!hasCards && !due) skip.add('review');
   if (level === 1 && doneCount < 12) { skip.add('sight'); skip.add('improv'); }

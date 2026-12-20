@@ -14,6 +14,9 @@ export class Player {
     this.ex = ex; this.view = view; this.kb = kb;
     this.o = { hands: 'both', mode: 'wait', bpm: ex.startTempo, metronome: true, accompany: true, volume: 0.6, ...opts };
     this.steps = timeline(ex, this.o.hands);
+    // One key press can only sound a pitch once, even if both hands share it.
+    this.steps.forEach((st) => { st.keys = [...new Set(st.notes.map((n) => n.midi))]; });
+    this.any = !!ex.anyPitch;   // rhythm drills: any key counts
     this.off = [];
     this.running = false;
   }
@@ -23,7 +26,7 @@ export class Player {
     this.view.clearMarks();
     this.running = true;
     this.res = { total: 0, hits: 0, misses: 0, extras: 0, timingErr: [], cleanSteps: 0 };
-    this.steps.forEach((s) => (this.res.total += s.notes.length));
+    this.steps.forEach((s) => (this.res.total += s.keys.length));
     this.t0 = null;
     if (this.o.mode === 'wait') this.startWait(); else this.startTempo();
   }
@@ -58,7 +61,8 @@ export class Player {
     if (this.t0 == null) this.t0 = performance.now();
     const st = this.steps[this.i];
     if (!st) return;
-    const expected = st.notes.map((n) => n.midi);
+    const expected = st.keys;
+    if (this.any && !expected.includes(midi)) midi = expected.find((m) => !this.stepState.hit.has(m)) ?? expected[0];
     if (expected.includes(midi)) {
       this.stepState.hit.add(midi);
       if (expected.every((m) => this.stepState.hit.has(m))) {
@@ -84,18 +88,25 @@ export class Player {
   async startTempo() {
     const ac = audio();
     // Android lets the audio clock sleep; times read from a sleeping clock are wrong.
-    if (ac.state !== 'running') { try { await ac.resume(); } catch {} }
+    if (ac.state !== 'running') {
+      try { await Promise.race([ac.resume(), new Promise((r) => setTimeout(r, 1000))]); } catch {}
+    }
     if (!this.running) return;
     const bpm = this.o.bpm;
     const spb = 60 / bpm;
-    const countBeats = barBeats(this.ex.time);
     // In x/8 time the click is on the dotted quarter, so a bar of count-in has fewer clicks.
-    const countClicks = this.ex.time[1] === 8 ? Math.round(countBeats / 1.5) : countBeats;
+    // Count in at least two clicks (two bars of 3/8): one click alone gives no speed.
+    let countBeats = barBeats(this.ex.time);
+    let countClicks = this.ex.time[1] === 8 ? Math.round(countBeats / 1.5) : countBeats;
+    if (countClicks < 2) { countBeats *= 2; countClicks *= 2; }
     const startAt = ac.currentTime + 0.25;
-    this.met = new Metronome({
+    const met = this.met = new Metronome({
       bpm, beatsPerBar: this.ex.time[1] === 8 ? this.ex.time[0] / 3 : this.ex.time[0],
       volume: this.o.volume, audible: this.o.metronome,
-      onBeat: (b) => { this.o.onCount?.(b < countClicks ? countClicks - b : 0); this.o.onBeat?.(b); },
+      onBeat: (b) => {
+        if (!this.running || this.met !== met) return;   // a click from a stopped run
+        this.o.onCount?.(b < countClicks ? countClicks - b : 0); this.o.onBeat?.(b);
+      },
       // Re-anchor the score to every click as it is scheduled: the same measurement the
       // timing check uses, so the two agree even if the first estimate was off.
       onSchedule: (b, at) => this.anchor(at + (countBeats - b * clickQ) * this.msPerBeat + timingOffset()),
@@ -113,8 +124,8 @@ export class Player {
     this.met.start(startAt);
 
     // Expected notes, as offsets from the first beat (absolute time is this.t0 + x.t).
-    this.steps.forEach((st, si) => st.notes.forEach((n) => this.expect.push({ ...n, si, t: st.beat * this.msPerBeat, done: false })));
-    this.stepResult = this.steps.map((s) => ({ need: s.notes.length, ok: 0, bad: false }));
+    this.steps.forEach((st, si) => st.keys.forEach((midi) => this.expect.push({ midi, si, t: st.beat * this.msPerBeat, done: false })));
+    this.stepResult = this.steps.map((s) => ({ need: s.keys.length, ok: 0, bad: false }));
 
     // Accompaniment: the app plays the other hand.
     this.stopAccomp = [];
@@ -162,12 +173,18 @@ export class Player {
   onTempoNote({ midi, time }) {
     if (!this.running) return;
     const win = this.window();
-    let best = null;
+    // Notes of this pitch whose window contains the press, earliest first. Take the earliest
+    // unless the press is clearly off it and nearer the next one: with fast repeated notes a
+    // slightly late press must not be credited to the following note.
+    const cands = [];
     for (const x of this.expect) {
-      if (x.done || x.midi !== midi) continue;
+      if (x.done || (!this.any && x.midi !== midi)) continue;
       const dt = time - (this.t0 + x.t);
-      if (Math.abs(dt) <= win && (!best || Math.abs(dt) < Math.abs(best.dt))) best = { x, dt };
+      if (Math.abs(dt) <= win) cands.push({ x, dt });
     }
+    cands.sort((a, b) => a.x.t - b.x.t);
+    let best = cands[0] || null;
+    if (best && cands[1] && Math.abs(best.dt) > this.clean() && Math.abs(cands[1].dt) < Math.abs(best.dt)) best = cands[1];
     if (best) {
       best.x.done = true;
       this.res.hits++;

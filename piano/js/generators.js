@@ -140,7 +140,7 @@ const placePc = (pc, lo) => lo + mod(pc - lo, 12);
 
 /** RH starting tonic for a run of `octaves`: from middle C for one octave, lower for longer runs
  *  so the top stays reasonable (the LH starts an octave below). */
-const startTonic = (pc, octaves) => placePc(pc, octaves <= 1 ? 60 : octaves === 2 ? 55 : 48);
+const startTonic = (pc, octaves) => placePc(pc, octaves <= 1 ? 60 : octaves === 2 ? 53 : 48);
 
 // ------------------------------------------------------------------------------------ fingering
 
@@ -327,7 +327,7 @@ const arpeggioImpl = (p) => {
   // Exercise key: the key the chord naturally lives in.
   const keyName = quality === 'maj' ? majorKeyByPc(k.pc, raw)
     : quality === 'min' ? minorKeyByPc(k.pc, raw.replace(/m?$/, 'm'))
-      : quality === 'dom7' ? majorKeyByPc(k.pc + 5) : minorKeyByPc(k.pc + 1);
+      : quality === 'dom7' ? majorKeyByPc(k.pc + 5) : 'C';   // dim7: no key signature, every accidental written
   const rhT = startTonic(k.pc, octaves);
 
   const line = (tonic, isR) => {
@@ -348,6 +348,19 @@ const arpeggioImpl = (p) => {
     const seq = up.concat(up.slice(0, -1).reverse());
     const st = new Staff(4);
     seq.forEach((m, i) => (i === seq.length - 1 ? st.hold([m], fmap.get(m)) : st.note([m], r, fmap.get(m))));
+    // A diminished 7th is a stack of thirds by letter from its root: C Eb Gb Bbb, never C D# F# A.
+    if (quality === 'dim7') {
+      const L = 'CDEFGAB', LPC = [0, 2, 4, 5, 7, 9, 11];
+      const r0 = Math.max(0, L.indexOf(raw[0].toUpperCase()));
+      const name = (m) => {
+        const j = { 0: 0, 3: 1, 6: 2, 9: 3 }[mod(m - tonic, 12)] ?? 0;
+        const li = (r0 + 2 * j) % 7;
+        let a = mod(m - LPC[li], 12); if (a > 6) a -= 12;
+        const acc = a > 0 ? '#'.repeat(a) : 'b'.repeat(-a);
+        return L[li] + acc + (Math.floor((m - a) / 12) - 1);
+      };
+      st.ev.forEach((e) => { if (e.notes.length) e.names = e.notes.map(name); });
+    }
     return st;
   };
   const sym = chordName(k.pc, quality === 'dom7' ? 'dom7' : quality === 'dim7' ? 'dim7' : quality, keyName);
