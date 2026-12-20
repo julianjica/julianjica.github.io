@@ -89,6 +89,17 @@ export const TEMPO_MARKS = [
   [40, 'Grave'], [46, 'Largo'], [56, 'Lento'], [66, 'Adagio'], [76, 'Andante'],
   [92, 'Moderato'], [108, 'Allegretto'], [120, 'Allegro'], [144, 'Vivace'], [168, 'Presto'], [200, 'Prestissimo'],
 ];
+/** Plain-English meaning of each Italian tempo word. */
+export const TEMPO_GLOSS = {
+  Grave: 'very slow and heavy', Largo: 'broad and slow', Lento: 'slow', Adagio: 'slow and calm',
+  Andante: 'a walking pace', Moderato: 'moderate', Allegretto: 'fairly quick', Allegro: 'quick and bright',
+  Vivace: 'lively', Presto: 'very fast', Prestissimo: 'as fast as possible',
+};
+/** Clicks per bar and click rate for a time signature (compound metres click the dotted quarter). */
+export function clickPlan(time, bpm) {
+  const compound = time[1] === 8;
+  return { perBar: compound ? Math.max(1, time[0] / 3) : time[0], rate: compound ? bpm / 1.5 : bpm, compound };
+}
 export function tempoName(bpm) {
   let name = TEMPO_MARKS[0][1];
   for (const [b, n] of TEMPO_MARKS) if (bpm >= b) name = n;

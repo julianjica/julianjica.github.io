@@ -90,7 +90,7 @@ export class Player {
     this.met = new Metronome({
       bpm, beatsPerBar: this.ex.time[1] === 8 ? this.ex.time[0] / 3 : this.ex.time[0],
       volume: this.o.volume, audible: this.o.metronome,
-      onBeat: (b) => this.o.onCount?.(b < countBeats ? countBeats - b : 0),
+      onBeat: (b) => { this.o.onCount?.(b < countBeats ? countBeats - b : 0); this.o.onBeat?.(b); },
     });
     // In 6/8 the metronome clicks dotted quarters; keep quarter maths for the score.
     if (this.ex.time[1] === 8) this.met.bpm = bpm / 1.5;

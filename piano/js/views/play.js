@@ -2,7 +2,9 @@
 import { renderExercise } from '../notation.js';
 import { keyboard, rangeFor } from '../keyboard.js';
 import { Player } from '../player.js';
-import { nextTempo, tempoName, TEMPO_MARKS, handsAvailable } from '../exercise.js';
+import { nextTempo, tempoName, TEMPO_MARKS, TEMPO_GLOSS, clickPlan, handsAvailable } from '../exercise.js';
+import { Metronome } from '../audio.js';
+import { openTempoHelp } from '../tempo-help.js';
 import { get, update, addMinutes } from '../store.js';
 import { input } from '../input.js';
 import { grade } from '../srs.js';
@@ -51,12 +53,23 @@ export function mountPlayer(root, opts) {
       <div class="score" id="score"><div id="music"></div><div class="cursor" id="cursor" hidden></div><div class="countin" id="countin"></div></div>
     </div>
     <div class="dock">
-      <div class="dock-row">
-        <button class="btn" id="slower" aria-label="Slower">−</button>
-        <div class="ladder" id="ladder" aria-label="Tempo ladder"></div>
-        <button class="btn" id="faster" aria-label="Faster">+</button>
-        <label class="toggle small"><input type="checkbox" id="metro" ${s.metronome ? 'checked' : ''}> Click</label>
+      <div class="tempo" id="tempo">
+        <div class="readout">
+          <div class="bpm"><b id="bpmNum"></b><span>beats per<br>minute</span></div>
+          <div class="tname" id="tname"></div>
+        </div>
+        <div class="beats" id="beats" aria-hidden="true"></div>
+        <div class="tempo-tools">
+          <button class="btn" id="listen" aria-pressed="false">${icon('sound')}<span>Listen</span></button>
+          <label class="toggle small"><input type="checkbox" id="metro" ${s.metronome ? 'checked' : ''}> Click sound</label>
+          <button class="btn ghost help" id="tempoHelpBtn" aria-label="How speed works">?</button>
+        </div>
+        <div class="brk"></div>
+        <button class="btn step" id="slower" aria-label="Slower, 4 bpm">−<span>Slower</span></button>
+        <div class="ladder" id="ladder" role="img"></div>
+        <button class="btn step" id="faster" aria-label="Faster, 4 bpm"><span>Faster</span>+</button>
       </div>
+      <p class="tempo-note" id="tempoNote"></p>
       <div id="kb"></div>
     </div>
   </section>`;
@@ -97,7 +110,7 @@ export function mountPlayer(root, opts) {
     let last = -1e9;
     return TEMPO_MARKS.filter(([b]) => b >= lo && b <= hi).map(([b, n]) => {
       const x = ((b - lo) / (hi - lo)) * w;
-      const show = x - last >= 92;
+      const show = x - last >= 92 && x <= w - 36;
       if (show) last = x;
       return `<div class="tick" style="left:${at(b)}">${show ? `<span>${n}</span>` : ''}</div>`;
     }).join('');
@@ -107,12 +120,56 @@ export function mountPlayer(root, opts) {
     const lo = 30, hi = Math.max(ex.tempo * 1.2, 120);
     const at = (b) => `${((b - lo) / (hi - lo)) * 100}%`;
     const secure = stageState(st.hands).secure || 0;
+    const near = Math.abs(st.bpm - ex.tempo) / (hi - lo) < 0.09;
     $('#ladder').innerHTML = `<div class="scale"></div>
       ${secure ? `<div class="fill" style="left:0;width:${at(secure)}"></div>` : ''}
       ${ticks(lo, hi, at)}
-      <div class="mark goal" style="left:${at(ex.tempo)}"><b>Goal ${ex.tempo}</b><i></i></div>
-      <div class="mark now" style="left:${at(st.bpm)}"><b>${st.bpm}</b><i></i></div>`;
-    $('#ladder').title = `${st.bpm} bpm · ${tempoName(st.bpm)}`;
+      ${near ? '' : `<div class="mark goal" style="left:${at(ex.tempo)}"><b>Goal ${ex.tempo}</b><i></i></div>`}
+      <div class="mark now${near ? ' at-goal' : ''}" style="left:${at(st.bpm)}"><b>${st.bpm}${near ? ` · goal ${ex.tempo}` : ''}</b><i></i></div>`;
+    $('#ladder').setAttribute('aria-label', `Speed ${st.bpm} beats per minute; goal ${ex.tempo}${secure ? `; fastest clean run ${secure}` : ''}`);
+    const name = tempoName(st.bpm);
+    $('#bpmNum').textContent = st.bpm;
+    $('#tname').innerHTML = `<i>${name}</i> · ${TEMPO_GLOSS[name]}`;
+    const plan = clickPlan(ex.time, st.bpm);
+    $('#beats').innerHTML = Array.from({ length: plan.perBar }, (_, i) => `<i class="${i ? '' : 'one'}"></i>`).join('');
+    if (listenMet) listenMet.bpm = plan.rate;
+    const note = $('#tempoNote');
+    if (opts.sight) note.textContent = `Sight-reading runs once at ${st.bpm} bpm. Keep going through mistakes.`;
+    else if (st.mode === 'wait') note.innerHTML = `<b>Learn mode has no clock:</b> the music waits for each note. The speed above is used when you switch to <em>With metronome</em>.`;
+    else note.innerHTML = `<b>Goal: ${ex.tempo} bpm at 90% or better.</b> ${secure ? `Fastest clean run so far: ${secure} bpm. ` : ''}The app raises the speed after clean runs and lowers it after rough ones.`;
+    $('#tempo').classList.toggle('idle', st.mode === 'wait' && !opts.sight);
+  }
+
+  // Beat lights: one per click in a bar, the first one larger.
+  function lightBeat(b) {
+    const dots = root.querySelectorAll('#beats i');
+    if (!dots.length) return;
+    dots.forEach((d, i) => d.classList.toggle('on', b !== null && i === b % dots.length));
+  }
+
+  // Listen: hear the speed before playing.
+  let listenMet = null;
+  function stopListen() {
+    listenMet?.stop(); listenMet = null;
+    $('#listen').setAttribute('aria-pressed', 'false');
+    $('#listen').querySelector('span').textContent = 'Listen';
+    lightBeat(null);
+  }
+  function startListen() {
+    stopRun();
+    const plan = clickPlan(ex.time, st.bpm);
+    listenMet = new Metronome({ bpm: plan.rate, beatsPerBar: plan.perBar, volume: get().settings.metronomeVolume, audible: true, onBeat: (b) => listenMet && lightBeat(b) });
+    listenMet.start();
+    $('#listen').setAttribute('aria-pressed', 'true');
+    $('#listen').querySelector('span').textContent = 'Stop listening';
+  }
+
+  // The first time the metronome comes into play, explain how speed works.
+  function maybeHelp(then) {
+    if (opts.sight || st.mode !== 'tempo' || get().settings.tempoHelpSeen) return then?.();
+    update((s) => { s.settings.tempoHelpSeen = true; });
+    const d = openTempoHelp(ex, st.bpm);
+    d.addEventListener('close', () => then?.(), { once: true });
   }
 
   function intro() {
@@ -122,6 +179,7 @@ export function mountPlayer(root, opts) {
 
   function run(keepResult = false) {
     player?.stop();
+    if (listenMet) stopListen();
     if (!keepResult) $('#result').innerHTML = '';
     else clearOnPlay = true;
     draw();
@@ -132,6 +190,7 @@ export function mountPlayer(root, opts) {
       accompany: true,
       onStep: (i, n, box) => placeCursor(box),
       onCount: (c) => { countEl.textContent = c || ''; countEl.classList.toggle('show', !!c); },
+      onBeat: (b) => { if (player?.running) lightBeat(b); },
       onDone: done,
     });
     player.start();
@@ -146,6 +205,7 @@ export function mountPlayer(root, opts) {
     player?.stop();
     $('#go').innerHTML = `${icon('play')}<span>Start</span>`;
     $('#countin').classList.remove('show');
+    lightBeat(null);
   }
 
   function saveStage(patch) {
@@ -162,6 +222,7 @@ export function mountPlayer(root, opts) {
 
   function done(r) {
     $('#go').innerHTML = `${icon('play')}<span>Start</span>`;
+    lightBeat(null);
     $('#countin').classList.remove('show');
     const pass = r.acc >= 0.9;
     let testGoal = null;
@@ -174,7 +235,7 @@ export function mountPlayer(root, opts) {
     } else if (r.mode === 'wait') {
       if (pass) {
         saveStage({ wait: true, secure: Math.max(stageState(st.hands).secure || 0, 0) });
-        verdict = `Notes learned. Next: play it with the metronome at ${st.bpm} bpm.`;
+        verdict = `Notes learned. Next: play it in time with the metronome, starting at ${st.bpm} bpm (goal ${ex.tempo}).`;
         advance = () => { st.mode = 'tempo'; syncSeg(); };
       } else {
         verdict = r.extras > r.total * 0.2 ? 'Several wrong keys. Slow down and look one note ahead.' : 'Almost. Play it once more, calmly.';
@@ -199,13 +260,13 @@ export function mountPlayer(root, opts) {
           opts.onComplete?.(r);
         }
       } else if (pass) {
-        verdict = `Secure at ${st.bpm} bpm. Step up to ${next} bpm.`;
+        verdict = `Clean at ${st.bpm} bpm, so the speed goes up: next ${next} bpm (goal ${ex.tempo}).`;
         advance = () => { st.bpm = next; ladder(); };
         if (r.acc >= 0.97 && next < ex.tempo) testGoal = () => { st.bpm = ex.tempo; ladder(); };
       } else if (r.acc >= 0.75) {
-        verdict = `Nearly there. Stay at ${st.bpm} bpm and play it again.`;
+        verdict = `Nearly there. Stay at ${st.bpm} bpm: the speed goes up after a run of 90% or better.`;
       } else {
-        verdict = `Too fast for now. Drop to ${next} bpm${r.acc < 0.6 ? ', or go back to Learn mode' : ''}.`;
+        verdict = `Too fast for now. Drop to ${next} bpm${r.acc < 0.6 ? ', or go back to Learn mode' : ''}: slow and clean teaches your hands faster than fast and patchy.`;
         advance = () => { st.bpm = next; ladder(); };
       }
     }
@@ -216,14 +277,14 @@ export function mountPlayer(root, opts) {
         <div class="score-big">${pct(r.acc)}<small>${r.hits} of ${r.total} notes${r.extras ? ` · ${r.extras} wrong key${r.extras > 1 ? 's' : ''}` : ''}${timing}</small></div>
         <div class="verdict"><b>${esc(verdict)}</b></div>
         <div class="actions">
-          ${advance ? `<button class="btn primary" id="adv">${icon('next')}<span>Continue</span></button>` : ''}
+          ${advance ? `<button class="btn primary" id="adv">${icon('next')}<span>${next && next !== st.bpm && r.mode === 'tempo' && !(pass && st.bpm >= ex.tempo) ? `Continue at ${next} bpm` : 'Continue'}</span></button>` : ''}
           ${testGoal ? `<button class="btn" id="goal">Test at ${ex.tempo} bpm</button>` : ''}
           <button class="btn" id="again">${icon('again')}<span>Again</span></button>
           ${opts.after ? opts.after : ''}
         </div>
       </div>`;
     $('#again').onclick = () => run();
-    if (advance) $('#adv').onclick = () => { advance(); run(); };
+    if (advance) $('#adv').onclick = () => { advance(); maybeHelp(run); };
     if (testGoal) $('#goal').onclick = () => { testGoal(); run(); };
     coach(pass ? 'Press Continue, or tap the sustain pedal to go on.' : 'Play again when ready.');
     opts.onResult?.(r);
@@ -251,11 +312,13 @@ export function mountPlayer(root, opts) {
       st.bpm = Math.max(ex.startTempo, stageState(v).secure || ex.startTempo);
     } else st.mode = v;
     syncSeg();
-    if (st.mode === 'wait') run();
+    if (st.mode === 'wait') run(); else maybeHelp();
   });
   $('#go').onclick = () => (player?.running ? stopRun() : run());
   $('#slower').onclick = () => { st.bpm = Math.max(30, st.bpm - 4); ladder(); };
   $('#faster').onclick = () => { st.bpm = Math.min(240, st.bpm + 4); ladder(); };
+  $('#listen').onclick = () => (listenMet ? stopListen() : startListen());
+  $('#tempoHelpBtn').onclick = () => openTempoHelp(ex, st.bpm);
   $('#metro').onchange = (e) => update((s) => { s.settings.metronome = e.target.checked; });
 
   const offPedal = input.on('pedal', ({ down }) => {
@@ -279,10 +342,12 @@ export function mountPlayer(root, opts) {
   ladder();
   draw();
   intro();
-  if (st.mode === 'wait') run();
+  if (st.mode === 'wait') run(); else maybeHelp();
 
   return () => {
     player?.stop();
+    listenMet?.stop();
+    document.getElementById('tempoHelp')?.close();
     kb?.destroy();
     offPedal(); offWrong();
     window.removeEventListener('resize', onResize);
