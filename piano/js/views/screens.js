@@ -13,6 +13,7 @@ import { Metronome, playNote, audio } from '../audio.js';
 import { noteName, SCALES, MAJOR_KEYS, diatonicTriad, chordName } from '../theory.js';
 import { esc, icon, KIND_LABEL, pct, toast, seg, bindSeg, keepAwake } from '../ui.js';
 import { session } from '../session.js';
+import { mountFigures } from '../figures.js';
 
 const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${Math.round(m)} min`);
 
@@ -166,7 +167,7 @@ export function itemView(root, id) {
       const n = nextAfter(id);
       if (session.active() && !inNewBlock()) session.next(); else if (n) location.hash = `#/item/${n.id}`;
     };
-    return null;
+    return mountFigures(root.querySelector('.read-card'));
   }
 
   if (it.type === 'drill') {
@@ -246,16 +247,16 @@ export function practiceView(root) {
   const keys = Object.keys(MAJOR_KEYS).filter((k) => k !== 'Cb');
   const enc = (o) => encodeURIComponent(JSON.stringify(o));
   const tools = [
-    ['Note reading: treble', 'Name and play notes on the treble staff.', `#/drill/noteReading?p=${enc({ clef: 'treble', range: ['C4', 'C6'] })}`],
-    ['Note reading: bass', 'Name and play notes on the bass staff.', `#/drill/noteReading?p=${enc({ clef: 'bass', range: ['C2', 'C4'] })}`],
-    ['Note reading: grand staff with sharps & flats', 'Both clefs, ledger lines, accidentals.', `#/drill/noteReading?p=${enc({ clef: 'grand', range: ['A2', 'E5'], accidentals: true })}`],
-    ['Key signatures', 'Recognise all 15 major key signatures.', `#/drill/keySignatures?p=${enc({ maxAcc: 7 })}`],
-    ['Intervals by ear', 'Hear two notes and find the second.', `#/drill/intervals?p=${enc({ set: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], mode: 'up' })}`],
-    ['Chord qualities by ear', 'Major, minor, diminished, augmented, sevenths.', `#/drill/chords?p=${enc({ qualities: ['maj', 'min', 'dim', 'aug', 'dom7', 'maj7', 'min7'] })}`],
-    ['Scale degrees by ear', 'Hear a note in a key and play it back.', `#/drill/scaleDegrees?p=${enc({ key: 'C' })}`],
-    ['Sight-reading', `New music at level ${lv}, every time.`, `#/gen?spec=${enc({ gen: 'sightReading', level: lv, hand: 'both', bars: 8 })}&sight=1`],
-    ['Rhythm', 'Rhythm reading on one key.', `#/gen?spec=${enc({ gen: 'rhythm', level: lv, bars: 8, tempo: 80 })}`],
-    ['Improvise', 'Backing groove with the notes of your level.', `#/improv/${lv}`],
+    ['read', 'Note reading: treble', 'Name and play notes on the treble staff.', `#/drill/noteReading?p=${enc({ clef: 'treble', range: ['C4', 'C6'] })}`],
+    ['read', 'Note reading: bass', 'Name and play notes on the bass staff.', `#/drill/noteReading?p=${enc({ clef: 'bass', range: ['C2', 'C4'] })}`],
+    ['read', 'Note reading: grand staff with sharps & flats', 'Both clefs, ledger lines, accidentals.', `#/drill/noteReading?p=${enc({ clef: 'grand', range: ['A2', 'E5'], accidentals: true })}`],
+    ['read', 'Key signatures', 'Recognise all 15 major key signatures.', `#/drill/keySignatures?p=${enc({ maxAcc: 7 })}`],
+    ['ear', 'Intervals by ear', 'Hear two notes and find the second.', `#/drill/intervals?p=${enc({ set: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], mode: 'up' })}`],
+    ['ear', 'Chord qualities by ear', 'Major, minor, diminished, augmented, sevenths.', `#/drill/chords?p=${enc({ qualities: ['maj', 'min', 'dim', 'aug', 'dom7', 'maj7', 'min7'] })}`],
+    ['ear', 'Scale degrees by ear', 'Hear a note in a key and play it back.', `#/drill/scaleDegrees?p=${enc({ key: 'C' })}`],
+    ['read', 'Sight-reading', `New music at level ${lv}, every time.`, `#/gen?spec=${enc({ gen: 'sightReading', level: lv, hand: 'both', bars: 8 })}&sight=1`],
+    ['read', 'Rhythm', 'Rhythm reading on one key.', `#/gen?spec=${enc({ gen: 'rhythm', level: lv, bars: 8, tempo: 80 })}`],
+    ['ear', 'Improvise', 'Backing groove with the notes of your level.', `#/improv/${lv}`],
   ];
   root.innerHTML = `
   <section class="page">
@@ -274,8 +275,14 @@ export function practiceView(root) {
       <div class="field"><label for="tr">Notes per beat</label><select id="tr"><option value="1">1</option><option value="0.5" selected>2</option><option value="0.25">4</option></select></div>
       <button class="btn primary" id="tgo">${icon('play')}<span>Practise</span></button>
     </div>
-    <h2 class="section-title">Reading and ear</h2>
-    <div class="grid">${tools.map(([t, d, h]) => `<a class="panel tool" href="${h}"><h3>${esc(t)}</h3><p>${esc(d)}</p></a>`).join('')}</div>
+    <div class="two tool-groups">
+      ${[['read', 'Reading and rhythm'], ['ear', 'Ear and improvising']].map(([g, title]) => `
+        <div><h2 class="section-title">${title}</h2>
+        <div class="panel"><ul class="items tools">${tools.filter(([k]) => k === g).map(([, t, d, h]) => `
+          <li><a href="${h}"><span class="ico">${icon(t === 'Improvise' ? 'improv' : t === 'Sight-reading' || t === 'Rhythm' ? 'exercise' : 'drill')}</span>
+            <span class="two-line"><b>${esc(t)}</b><span>${esc(d)}</span></span><span class="go">${icon('next')}</span></a></li>`).join('')}
+        </ul></div></div>`).join('')}
+    </div>
   </section>`;
   root.querySelector('#tgo').onclick = () => {
     const key = root.querySelector('#tk').value;
@@ -303,16 +310,19 @@ export function piecesView(root) {
   root.innerHTML = `
   <section class="page">
     <div class="page-head"><div><h1>Pieces</h1><p>Public-domain music, graded. Learn in sections, hands separately first, then together, then up to tempo.</p></div></div>
-    <div class="panel"><ul class="items">
-      ${[...PIECES].sort((a, b) => a.level - b.level).map((p) => {
+    ${[...new Set(PIECES.map((p) => p.level))].sort((a, b) => a - b).map((L) => `
+      <h2 class="section-title">Level ${L} <span class="muted">· ${esc(LEVELS.find((x) => x.id === L)?.name || '')}</span></h2>
+      <div class="panel"><ul class="items pieces">
+      ${PIECES.filter((p) => p.level === L).map((p) => {
         const it = ALL.find((x) => x.type === 'piece' && x.pieceId === p.id);
         const d = it && isDone(it.id);
+        const st = d ? '<span class="tag ok">Mastered</span>' : L <= lv ? '<span class="tag">Ready</span>' : L === lv + 1 ? '<span class="tag">Next level</span>' : '<span class="tag">Later</span>';
         return `<li><a href="#/piece/${esc(p.id)}" class="${d ? 'is-done' : ''}">
           <span class="ico">${icon(d ? 'done' : 'piece')}</span>
-          <span><b>${esc(p.title)}</b> <span class="muted small">· ${esc(p.composer)}${p.arrangement ? ' · ' + esc(p.arrangement) : ''}</span></span>
-          <span class="tag ${p.level > lv + 1 ? 'late' : ''}">Level ${p.level}</span></a></li>`;
+          <span class="two-line"><b>${esc(p.title)}</b><span>${esc(p.composer)}${p.year ? `, ${esc(String(p.year))}` : ''}</span>${p.arrangement ? `<span class="note">${esc(p.arrangement)}</span>` : ''}</span>
+          ${st}</a></li>`;
       }).join('')}
-    </ul></div>
+      </ul></div>`).join('')}
     <p class="muted small" style="margin-top:14px">From level 8 on, the path names repertoire to study from printed scores (IMSLP has free editions). The app trains the skills those pieces need; it doesn’t score whole sonatas.</p>
   </section>`;
 }

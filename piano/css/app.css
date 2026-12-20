@@ -200,14 +200,42 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 .items .is-done .ico { background: var(--ok); color: #fff; }
 .items .is-next { background: var(--plate-2); }
 .items .is-next .ico { background: var(--cover); color: #fff; }
+.items .two-line { display: grid; gap: 2px; min-width: 0; }
+.items .two-line b { font-size: var(--fs-3); }
+.items .two-line > span { color: var(--ink-2); font-size: var(--fs-2); }
+.items .two-line .note { font-size: var(--fs-1); max-width: 70ch; }
+.items .go { color: var(--ink-2); display: grid; }
+.items .go svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.items a:hover .go { color: var(--cover); }
+.items.pieces a { padding-top: 14px; padding-bottom: 14px; }
+.section-title .muted { font-weight: 400; color: var(--ink-2); }
+.tool-groups { align-items: start; margin-top: 32px; }
 .items .kind { font-size: var(--fs-1); color: var(--ink-2); font-weight: 700; }
 
 /* ---------- Lesson text ---------- */
 .prose { max-width: 68ch; font-size: var(--fs-3); }
 .prose ul { padding-left: 1.2em; }
 .prose li { margin-bottom: .35em; }
-.read-page { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; align-items: start; }
-.read-card { padding: 28px 32px; }
+.read-page { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; align-items: start; max-width: 1140px; }
+.read-card { padding: 32px 40px 36px; }
+.read-card.prose { max-width: none; font-size: 1.125rem; line-height: 1.6; }
+.read-card.prose > p, .read-card.prose > ul { max-width: 64ch; }
+.read-card.prose > :first-child { margin-top: 0; }
+
+/* Lesson figures: a keyboard diagram or a short line of music, ink on paper. */
+.fig { margin: 26px 0 22px; }
+.fig + .fig { margin-top: 10px; }
+.fig .fig-kb { height: 118px; margin: 0; max-width: none; }
+.fig .fig-staff { max-width: 760px; }
+.fig .fig-staff svg { display: block; }
+.fig-label { font: 700 14px 'Atkinson', sans-serif; fill: var(--cover); }
+.fig figcaption { margin-top: 10px; font-size: var(--fs-2); color: var(--ink-2); max-width: 64ch; }
+.fig .kb-w span { font-size: 14px; }
+.kb .is-mark { background: var(--hint); }
+.kb .is-mark span { color: var(--cover); }
+.kb .kb-w.is-mark2 { background: var(--plate-deep); }
+.kb .kb-b.is-mark2 { background: #5c87ad; }
+.kb .kb-b span { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; color: #fff; font-size: 11px; }
 
 /* ---------- Player ---------- */
 .player { display: grid; grid-template-rows: auto 1fr auto; grid-template-columns: minmax(0, 1fr); height: 100dvh; }

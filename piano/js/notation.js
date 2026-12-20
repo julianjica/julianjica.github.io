@@ -1,5 +1,5 @@
 // Sheet music rendering with VexFlow (global `Vex`, vendored in lib/vexflow.js).
-import { vfKey, keyInfo } from './theory.js';
+import { vfKey, keyInfo, midiFromName } from './theory.js';
 import { barsOf, barBeats } from './exercise.js';
 
 const VF = () => window.Vex.Flow;
@@ -225,4 +225,60 @@ export function renderFlash(container, { clef = 'treble', notes = [], key = 'C',
   } else {
     mk(clef, 20, notes);
   }
+}
+
+/**
+ * A short line of music for lesson figures.
+ * tokens: "C4:q", "C4+E4:h", "r:w", "F#4:8", "|" (bar line). Durations: w h q 8 hd qd.
+ * labels: one text per note or rest, printed under it ('' for none).
+ */
+export function renderLine(container, { clef = 'treble', tokens = [], key = 'C', labels = [], time = null }) {
+  const F = VF();
+  container.innerHTML = '';
+  const zoom = container.clientWidth > 520 ? 1.35 : 1.1;
+  const width = Math.max(260, (container.clientWidth || 520) / zoom);
+  const h = labels.some(Boolean) ? 150 : 124;
+  const r = new F.Renderer(container, F.Renderer.Backends.SVG);
+  r.resize(width, h);
+  const ctx = r.getContext();
+  const svg = container.querySelector('svg');
+  svg.setAttribute('viewBox', `0 0 ${width} ${h}`);
+  svg.removeAttribute('height');
+  svg.style.width = '100%';
+  svg.style.height = 'auto';
+  const st = new F.Stave(6, 10, width - 12).addClef(clef);
+  if (key !== 'C') st.addKeySignature(key);
+  if (time) st.addTimeSignature(time);
+  st.setContext(ctx).draw();
+  const restKey = clef === 'bass' ? 'd/3' : 'b/4';
+  let li = 0;
+  const tickables = tokens.map((t) => {
+    if (t === '|') return new F.BarNote();
+    const [pitch, dur = 'q'] = t.split(':');
+    const rest = pitch === 'r';
+    const keys = rest ? [restKey] : pitch.split('+').map((n) => vfKey(midiFromName(n), key));
+    const n = new F.StaveNote({ clef, keys, duration: dur.replace('d', '') + (rest ? 'r' : '') });
+    if (dur.endsWith('d')) F.Dot.buildAndAttach([n], { all: true });
+    n.__label = labels[li++] || '';
+    return n;
+  });
+  const voice = new F.Voice({ num_beats: 4, beat_value: 4 }).setMode(F.Voice.Mode.SOFT).addTickables(tickables);
+  F.Accidental.applyAccidentals([voice], key);
+  const beams = F.Beam.generateBeams(tickables.filter((t) => t instanceof F.StaveNote));
+  new F.Formatter().joinVoices([voice]).format([voice], width - st.getNoteStartX() - 24);
+  voice.draw(ctx, st);
+  beams.forEach((b) => b.setContext(ctx).draw());
+  // Labels on one baseline under the staff, centred on each note.
+  const y = st.getYForLine(4) + 44;
+  tickables.forEach((n) => {
+    if (!n.__label) return;
+    const bb = n.getBoundingBox();
+    const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    t.setAttribute('x', bb ? bb.getX() + bb.getW() / 2 : n.getAbsoluteX());
+    t.setAttribute('y', y);
+    t.setAttribute('text-anchor', 'middle');
+    t.setAttribute('class', 'fig-label');
+    t.textContent = n.__label;
+    svg.appendChild(t);
+  });
 }
