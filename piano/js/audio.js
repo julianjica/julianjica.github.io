@@ -121,8 +121,8 @@ export function setTimingOffset(ms) { localStorage.setItem(OFFSET_KEY, String(Ma
  * onBeat(beatIndex, perfTimeMs) fires (roughly on time) for visual sync.
  */
 export class Metronome {
-  constructor({ bpm = 60, beatsPerBar = 4, volume = 0.6, audible = true, onBeat = null } = {}) {
-    Object.assign(this, { bpm, beatsPerBar, volume, audible, onBeat });
+  constructor({ bpm = 60, beatsPerBar = 4, volume = 0.6, audible = true, onBeat = null, onSchedule = null } = {}) {
+    Object.assign(this, { bpm, beatsPerBar, volume, audible, onBeat, onSchedule });
     this.timer = null;
   }
   start(startAt = null) {
@@ -136,6 +136,8 @@ export class Metronome {
         const b = this.beat;
         if (this.audible) click(this.next, b % this.beatsPerBar === 0, this.volume);
         const at = audioToPerf(this.next);
+        // Called as each click is scheduled (about 0.1 s ahead), with the time it will be heard.
+        if (this.onSchedule && ac.state === 'running') this.onSchedule(b, at);
         if (this.onBeat) setTimeout(() => this.onBeat(b, at), Math.max(0, at - performance.now()));
         this.next += 60 / this.bpm;
         this.beat++;

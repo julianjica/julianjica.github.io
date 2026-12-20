@@ -81,8 +81,11 @@ export class Player {
   }
 
   // ---------- tempo mode ----------
-  startTempo() {
+  async startTempo() {
     const ac = audio();
+    // Android lets the audio clock sleep; times read from a sleeping clock are wrong.
+    if (ac.state !== 'running') { try { await ac.resume(); } catch {} }
+    if (!this.running) return;
     const bpm = this.o.bpm;
     const spb = 60 / bpm;
     const countBeats = barBeats(this.ex.time);
@@ -93,18 +96,24 @@ export class Player {
       bpm, beatsPerBar: this.ex.time[1] === 8 ? this.ex.time[0] / 3 : this.ex.time[0],
       volume: this.o.volume, audible: this.o.metronome,
       onBeat: (b) => { this.o.onCount?.(b < countClicks ? countClicks - b : 0); this.o.onBeat?.(b); },
+      // Re-anchor the score to every click as it is scheduled: the same measurement the
+      // timing check uses, so the two agree even if the first estimate was off.
+      onSchedule: (b, at) => this.anchor(at + (countBeats - b * clickQ) * this.msPerBeat + timingOffset()),
     });
+    const clickQ = this.ex.time[1] === 8 ? 1.5 : 1;   // quarter notes per click
+    this.anchors = [];
     // In 6/8 the metronome clicks dotted quarters; keep quarter maths for the score.
     if (this.ex.time[1] === 8) this.met.bpm = bpm / 1.5;
-    this.met.start(startAt);
+    this.msPerBeat = spb * 1000;
     const musicStart = startAt + countBeats * spb;
     // When the first beat is heard, shifted by this tablet's measured key-to-app delay.
+    // anchor() refines this from every click.
     this.t0 = audioToPerf(musicStart) + timingOffset();
-    this.msPerBeat = spb * 1000;
-
-    // Expected notes with absolute times.
     this.expect = [];
-    this.steps.forEach((st, si) => st.notes.forEach((n) => this.expect.push({ ...n, si, t: this.t0 + st.beat * this.msPerBeat, done: false })));
+    this.met.start(startAt);
+
+    // Expected notes, as offsets from the first beat (absolute time is this.t0 + x.t).
+    this.steps.forEach((st, si) => st.notes.forEach((n) => this.expect.push({ ...n, si, t: st.beat * this.msPerBeat, done: false })));
     this.stepResult = this.steps.map((s) => ({ need: s.notes.length, ok: 0, bad: false }));
 
     // Accompaniment: the app plays the other hand.
@@ -116,7 +125,7 @@ export class Player {
     }
 
     this.off.push(input.on('noteon', (e) => this.onTempoNote(e)));
-    const endT = this.t0 + (this.ex.length + 0.5) * this.msPerBeat;
+    const endBeat = this.ex.length + 0.5;
     const loop = () => {
       if (!this.running) return;
       const now = performance.now();
@@ -132,13 +141,20 @@ export class Player {
       // Expire unplayed notes.
       const win = this.window();
       this.expect.forEach((x) => {
-        if (!x.done && now > x.t + win) { x.done = true; x.missed = true; this.res.misses++; this.stepResult[x.si].bad = true; this.paint(x.si); }
+        if (!x.done && now > this.t0 + x.t + win) { x.done = true; x.missed = true; this.res.misses++; this.stepResult[x.si].bad = true; this.paint(x.si); }
       });
-      if (now > endT) return this.finish();
+      if (beat > endBeat) return this.finish();
       this.raf = requestAnimationFrame(loop);
     };
     this.cur = -1;
     this.raf = requestAnimationFrame(loop);
+  }
+  anchor(t0) {
+    const a = this.anchors;
+    a.push(t0);
+    if (a.length > 8) a.shift();
+    const s = [...a].sort((x, y) => x - y);
+    this.t0 = s[s.length >> 1];
   }
   window() { return Math.max(160, Math.min(320, this.msPerBeat * 0.35)); }
   // A note counts as on time within this many ms of the beat; beyond it, it is marked late or early.
@@ -149,7 +165,7 @@ export class Player {
     let best = null;
     for (const x of this.expect) {
       if (x.done || x.midi !== midi) continue;
-      const dt = time - x.t;
+      const dt = time - (this.t0 + x.t);
       if (Math.abs(dt) <= win && (!best || Math.abs(dt) < Math.abs(best.dt))) best = { x, dt };
     }
     if (best) {
