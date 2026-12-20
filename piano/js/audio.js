@@ -82,10 +82,39 @@ export function click(when, accent = false, volume = 0.6) {
 }
 
 /** Converts between AudioContext time and performance.now() ms. */
+/**
+ * performance.now() time at which audio scheduled for AudioContext time `t` is actually heard.
+ * Tablets put 50-200 ms between scheduling a sound and the speaker playing it, so the
+ * output latency is included: notes are judged against the click you hear, not the one scheduled.
+ */
 export function audioToPerf(t) {
   const ac = audio();
-  return performance.now() + (t - ac.currentTime) * 1000;
+  const naive = performance.now() + (t - ac.currentTime) * 1000;
+  const lat = outputLatencyMs();
+  return naive + lat;
 }
+
+/** Best estimate of the delay between scheduling and hearing, in ms. */
+export function outputLatencyMs() {
+  const ac = audio();
+  if (ac.getOutputTimestamp && ac.state === 'running') {
+    const ts = ac.getOutputTimestamp();
+    if (ts && ts.performanceTime > 0 && ts.contextTime > 0) {
+      // Sample at ts.contextTime is heard at ts.performanceTime.
+      const heardNow = ts.performanceTime + (ac.currentTime - ts.contextTime) * 1000;
+      const lat = heardNow - performance.now();
+      if (lat >= 0 && lat < 500) return lat;
+    }
+  }
+  const lat = ((ac.outputLatency || 0) + (ac.baseLatency || 0)) * 1000;
+  return lat >= 0 && lat < 500 ? lat : 0;
+}
+
+// Measured gap between a key press on the piano and the app receiving it, plus any rest of the
+// audio delay the browser does not report. One value per tablet, set by the timing check.
+const OFFSET_KEY = 'keyed.device.timingOffset';
+export function timingOffset() { const v = +localStorage.getItem(OFFSET_KEY); return Number.isFinite(v) ? v : 0; }
+export function setTimingOffset(ms) { localStorage.setItem(OFFSET_KEY, String(Math.round(ms))); }
 
 /**
  * Metronome with lookahead scheduling.

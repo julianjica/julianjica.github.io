@@ -1,6 +1,6 @@
 // Practice engine: wait mode (the music waits for you) and tempo mode (play with the metronome).
 import { input } from './input.js';
-import { Metronome, audio, playNote, audioToPerf } from './audio.js';
+import { Metronome, audio, playNote, audioToPerf, timingOffset } from './audio.js';
 import { timeline, otherHandEvents, barBeats } from './exercise.js';
 
 export class Player {
@@ -86,17 +86,20 @@ export class Player {
     const bpm = this.o.bpm;
     const spb = 60 / bpm;
     const countBeats = barBeats(this.ex.time);
+    // In x/8 time the click is on the dotted quarter, so a bar of count-in has fewer clicks.
+    const countClicks = this.ex.time[1] === 8 ? Math.round(countBeats / 1.5) : countBeats;
     const startAt = ac.currentTime + 0.25;
     this.met = new Metronome({
       bpm, beatsPerBar: this.ex.time[1] === 8 ? this.ex.time[0] / 3 : this.ex.time[0],
       volume: this.o.volume, audible: this.o.metronome,
-      onBeat: (b) => { this.o.onCount?.(b < countBeats ? countBeats - b : 0); this.o.onBeat?.(b); },
+      onBeat: (b) => { this.o.onCount?.(b < countClicks ? countClicks - b : 0); this.o.onBeat?.(b); },
     });
     // In 6/8 the metronome clicks dotted quarters; keep quarter maths for the score.
     if (this.ex.time[1] === 8) this.met.bpm = bpm / 1.5;
     this.met.start(startAt);
     const musicStart = startAt + countBeats * spb;
-    this.t0 = audioToPerf(musicStart);
+    // When the first beat is heard, shifted by this tablet's measured key-to-app delay.
+    this.t0 = audioToPerf(musicStart) + timingOffset();
     this.msPerBeat = spb * 1000;
 
     // Expected notes with absolute times.
@@ -137,7 +140,9 @@ export class Player {
     this.cur = -1;
     this.raf = requestAnimationFrame(loop);
   }
-  window() { return Math.max(140, Math.min(320, this.msPerBeat * 0.35)); }
+  window() { return Math.max(160, Math.min(320, this.msPerBeat * 0.35)); }
+  // A note counts as on time within this many ms of the beat; beyond it, it is marked late or early.
+  clean() { return Math.max(100, Math.min(180, this.msPerBeat * 0.18)); }
   onTempoNote({ midi, time }) {
     if (!this.running) return;
     const win = this.window();
@@ -153,7 +158,7 @@ export class Player {
       this.res.timingErr.push(best.dt);
       const sr = this.stepResult[best.x.si];
       sr.ok++;
-      if (Math.abs(best.dt) > this.msPerBeat * 0.18) sr.late = true;
+      if (Math.abs(best.dt) > this.clean()) sr.late = true;
       this.paint(best.x.si);
     } else if (time > this.t0 - this.msPerBeat * 0.5) {
       this.res.extras++;

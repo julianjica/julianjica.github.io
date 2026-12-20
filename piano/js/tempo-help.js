@@ -20,6 +20,7 @@ export function tempoHelpHTML(ex, bpm) {
         <li><strong>Listen first.</strong> Press <em>Listen</em> and count along aloud before you play.</li>
         <li><strong>Count-in.</strong> After Start, one bar of clicks plays and the big numbers count down. Your first note goes on the click after the countdown.</li>
         <li><strong>Land with the click,</strong> not after it. The result tells you if you ran early or late.</li>
+        <li><strong>Marked late when you feel in time?</strong> Run the <a href="#/settings">timing check</a> in Settings once. It measures this tablet's delay so the app judges by the click you hear.</li>
         <li><strong>Keep going.</strong> If you miss a note, don’t stop. Rejoin on the next beat.</li>
       </ul>
       <h3>How the app sets your speed</h3>
@@ -45,7 +46,7 @@ export function openTempoHelp(ex, bpm) {
     d = document.createElement('dialog');
     d.id = 'tempoHelp';
     d.className = 'sheet';
-    d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+    d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('a')) d.close(); });
     document.body.appendChild(d);
   }
   d.innerHTML = tempoHelpHTML(ex, bpm);

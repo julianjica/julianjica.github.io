@@ -15,6 +15,7 @@ import { esc, icon, KIND_LABEL, pct, toast, seg, bindSeg, keepAwake } from '../u
 import { session } from '../session.js';
 import { mountFigures } from '../figures.js';
 import { LESSON_FIGS } from '../lesson-figs.js';
+import { mountTimingCheck } from '../timing-check.js';
 
 const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${Math.round(m)} min`);
 
@@ -373,6 +374,10 @@ export function settingsView(root) {
         <div class="field"><label for="mv">Metronome volume</label><input type="range" id="mv" min="0.1" max="1" step="0.05" value="${s.metronomeVolume}"></div>
       </div>
       <div class="panel" style="padding:18px 22px">
+        <h3>Timing check</h3>
+        <div id="timingCheck"></div>
+      </div>
+      <div class="panel" style="padding:18px 22px">
         <h3>Sound</h3>
         <label class="toggle"><input type="checkbox" id="sm" ${s.soundWhenMidi ? 'checked' : ''}> Tablet also sounds the notes I play on the piano</label>
         <p class="muted small">Leave this off: your piano makes its own sound, and doubling it adds delay.</p>
@@ -407,6 +412,7 @@ export function settingsView(root) {
   $('#exp').onclick = exportJSON;
   $('#imp').onchange = async (e) => { try { await importJSON(e.target.files[0]); toast('Progress restored.'); } catch (err) { toast(err.message); } };
   $('#rst').onclick = () => { if (confirm(`Erase all of ${currentProfile()?.name || 'this profile'}’s progress? This cannot be undone.`)) { reset(); toast('Progress erased.'); location.hash = '#/today'; } };
+  return mountTimingCheck($('#timingCheck'));
 }
 
 // ---------------- Connect ----------------

@@ -464,3 +464,7 @@ dialog.sheet form { margin-top: 18px; display: flex; justify-content: flex-end; 
   .block .btn { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: 0s !important; } }
+
+/* ---------- Timing check ---------- */
+.tc-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.tc-status { margin-top: 12px; font-weight: 700; color: var(--cover); }

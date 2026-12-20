@@ -38,7 +38,7 @@ function route() {
       case 'practice': V.practiceView(view); break;
       case 'pieces': V.piecesView(view); break;
       case 'progress': V.progressView(view); break;
-      case 'settings': V.settingsView(view); break;
+      case 'settings': cleanup = V.settingsView(view); break;
       case 'connect': cleanup = V.connectView(view); break;
       case 'break': cleanup = V.breakView(view); break;
       case 'improv': cleanup = V.improvView(view, parts[1]); break;
