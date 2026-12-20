@@ -229,13 +229,44 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 .fig .fig-staff { max-width: 760px; }
 .fig .fig-staff svg { display: block; }
 .fig-label { font: 700 14px 'Atkinson', sans-serif; fill: var(--cover); }
+.fig-label.dyn { font: italic 700 17px Georgia, 'Times New Roman', serif; fill: var(--ink); }
+/* Form and timing diagrams */
+.tl { display: grid; gap: 8px; max-width: 760px; }
+.tl-row { display: grid; grid-template-columns: 112px 1fr; gap: 12px; align-items: center; }
+.tl-label { font-size: var(--fs-2); font-weight: 700; color: var(--ink); }
+.tl-track { display: flex; gap: 3px; min-height: 40px; }
+.tl-seg { border-radius: 4px; display: flex; align-items: center; padding: 0 8px; min-width: 0; font-size: 14px; font-weight: 700; }
+.tl-seg span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-seg.gap { background: transparent; }
+.tl-seg.t-a { background: var(--cover); color: #fff; }
+.tl-seg.t-b { background: var(--hint); color: var(--cover); }
+.tl-seg.t-c { background: var(--plate); color: var(--ink); }
+.tl-seg.t-d { background: var(--ok-tint); color: var(--ok); }
+.tl-seg.t-e { background: var(--late-tint); color: var(--late); }
+.tl-scale { font-size: 14px; color: var(--ink-2); }
+/* Chord and count grids */
+.fig-grid { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.fig-grid th { font-size: 13px; color: var(--ink-2); font-weight: 700; text-align: left; padding: 0 10px 6px; }
+.fig-grid td { border: 1px solid var(--line); padding: 10px 14px; min-width: 72px; font-weight: 700; font-size: var(--fs-3); color: var(--cover); background: var(--paper); }
+/* Circle of fifths */
+.fig-circle { width: min(420px, 100%); display: block; }
+.cf-ring { fill: none; stroke: var(--line); stroke-width: 1.5; }
+.cf-maj { fill: var(--plate); stroke: var(--line); }
+.cf-maj.hi { fill: var(--cover); stroke: var(--cover); }
+.cf-t { font: 700 16px 'Atkinson', sans-serif; fill: var(--cover); text-anchor: middle; }
+.cf-t.hi { fill: #fff; }
+.cf-m { font: 700 14px 'Atkinson', sans-serif; fill: var(--ink-2); text-anchor: middle; }
+.cf-s { font: 700 12px 'Atkinson', sans-serif; fill: var(--ink-2); text-anchor: middle; }
+.cf-c { font: 13px 'Atkinson', sans-serif; fill: var(--ink-2); text-anchor: middle; }
 .fig figcaption { margin-top: 10px; font-size: var(--fs-2); color: var(--ink-2); max-width: 64ch; }
 .fig .kb-w span { font-size: 14px; }
 .kb .is-mark { background: var(--hint); }
 .kb .is-mark span { color: var(--cover); }
 .kb .kb-w.is-mark2 { background: var(--plate-deep); }
-.kb .kb-b.is-mark2 { background: #5c87ad; }
-.kb .kb-b span { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; color: #fff; font-size: 11px; }
+.kb .kb-b.is-mark { background: #5c87ad; }
+.kb .kb-b.is-mark span { color: #fff; }
+.kb .kb-b.is-mark2 { background: #2e5a85; }
+.kb .kb-b span { position: absolute; bottom: 5px; left: 0; right: 0; text-align: center; color: #fff; font-size: 13px; font-weight: 700; }
 
 /* ---------- Player ---------- */
 .player { display: grid; grid-template-rows: auto 1fr auto; grid-template-columns: minmax(0, 1fr); height: 100dvh; }

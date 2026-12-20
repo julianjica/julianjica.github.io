@@ -7,16 +7,11 @@
 // - Each concept lesson is short and is played in the same unit.
 // - Units are gated by mastery (accuracy at tempo), never by time.
 // - Generator specs ({ gen: … }) are expanded by js/generators.js.
+import { kbFig, staffFig } from './figkit.js';
 
 /* ---------- item helpers ---------- */
 const read = (id, title, body) => ({ type: 'read', id, title, body });
-// Lesson figures (drawn by js/figures.js). A keyboard: kbFig('C3-C5', { mark: 'C4 E4', mark2: 'F4', text: 'C4=C;E4=E', cap }).
-// A line of music: staffFig('treble', 'C4:q D4:h | r:q', { labels: 'C|D', key: 'G', time: '4/4', cap }).
-const figcap = (cap) => (cap ? `<figcaption>${cap}</figcaption>` : '');
-const kbFig = (range, { mark = '', mark2 = '', text = '', cap = '' } = {}) =>
-  `<figure class="fig" data-kb="${range}" data-mark="${mark}" data-mark2="${mark2}" data-text="${text}"><div class="fig-kb"></div>${figcap(cap)}</figure>`;
-const staffFig = (clef, notes, { labels = '', key = 'C', time = '', cap = '' } = {}) =>
-  `<figure class="fig" data-staff="${clef}" data-notes="${notes}" data-labels="${labels}" data-key="${key}"${time ? ` data-time="${time}"` : ''}><div class="fig-staff"></div>${figcap(cap)}</figure>`;
+
 const ex = (id, title, e, hands) => (hands ? { type: 'exercise', id, title, ex: e, hands } : { type: 'exercise', id, title, ex: e });
 const drill = (id, title, d, params) => ({ type: 'drill', id, title, drill: d, params });
 const piece = (id, pieceId) => ({ type: 'piece', id, pieceId });
@@ -198,7 +193,7 @@ const L2 = {
         ex('l2-u3-i3', 'Read and play intervals, right hand', ivp('C', 5, 'R', 66)),
         ex('l2-u3-i4', 'Read and play intervals, left hand', ivp('C', 5, 'L', 66)),
         read('l2-u3-i5', 'Hearing intervals',
-          '<p>Link each interval to the opening of a tune you already know:</p><ul><li><strong>Major 2nd</strong>: the first two notes of Frère Jacques.</li><li><strong>Major 3rd</strong>: the first two notes of "When the Saints Go Marching In" ("Oh when").</li><li><strong>Perfect 4th</strong>: the start of Amazing Grace ("A-ma").</li><li><strong>Perfect 5th</strong>: the start of Twinkle, Twinkle ("Twin-kle, twin-kle").</li></ul><p>When a drill question stumps you, sing the reference tune in your head first. Over time you will hear the interval directly, without the song.</p>'),
+          '<p>Link each interval to the opening of a tune you already know:</p><ul><li><strong>Major 2nd</strong>: the first two notes of Frère Jacques.</li><li><strong>Major 3rd</strong>: the first two notes of "When the Saints Go Marching In" ("Oh when").</li><li><strong>Perfect 4th</strong>: the start of Amazing Grace ("A-ma").</li><li><strong>Perfect 5th</strong>: Twinkle, Twinkle, the leap from the first "twin-kle" up to the second.</li></ul><p>When a drill question stumps you, sing the reference tune in your head first. Over time you will hear the interval directly, without the song.</p>'),
         drill('l2-u3-i6', 'Ear: 2nd, 3rd, 4th or 5th?', 'intervals', { set: [2, 4, 5, 7], mode: 'up' }),
         ex('l2-u3-i7', 'Sight-read: left hand with eighths', sr(2, 'L', 4, { key: 'C', tempo: 66 })),
         improv('l2-u3-i8', 'Question and answer',
@@ -389,7 +384,7 @@ const L4 = {
           '<p>A triad keeps its name whichever of its notes is at the bottom.</p><ul><li><strong>Root position</strong>: root at the bottom (C E G).</li><li><strong>First inversion</strong>: third at the bottom (E G C).</li><li><strong>Second inversion</strong>: fifth at the bottom (G C E).</li></ul><p>To identify an inverted chord, find the interval of a 4th inside it: the upper note of that 4th is the root. Inversions change the colour slightly and, more importantly, let chords connect smoothly.</p>'),
         drill('l4-u2-i3', 'Name the chord in any inversion', 'chords', { qualities: ['maj', 'min'], inversions: true }),
         read('l4-u2-i4', 'Voice leading: move as little as possible',
-          '<p>Jumping between root-position chords sounds clumsy and is hard to play. Good <strong>voice leading</strong> keeps shared notes and moves the others by step.</p><ul><li>C major: <strong>C E G</strong>.</li><li>F major as <strong>C F A</strong> (second inversion): C stays, E and G step up.</li><li>G major as <strong>B D G</strong> (first inversion): each note moves by a step.</li></ul><p>Your hand barely moves, and the chords sound connected. Pianists, arrangers and the generator in this app all use this principle.</p>'),
+          '<p>Jumping between root-position chords sounds clumsy and is hard to play. Good <strong>voice leading</strong> keeps shared notes and moves the others by step.</p><ul><li>C major: <strong>C E G</strong>.</li><li>F major as <strong>C F A</strong> (second inversion): C stays, E and G step up.</li><li>G major as <strong>B D G</strong> (first inversion): from C E G, the G stays and C and E step down to B and D.</li></ul><p>Your hand barely moves, and the chords sound connected. Pianists, arrangers and the generator in this app all use this principle.</p>'),
         ex('l4-u2-i5', 'I–IV–I–V–I in C with inversions', prog('C', [1, 4, 1, 5, 1], 'block', 80, { inv: true })),
         ex('l4-u2-i6', 'I–IV–V–I in G with inversions', prog('G', [1, 4, 5, 1], 'broken', 80, { inv: true })),
         ex('l4-u2-i7', 'I–IV–V–I in F with inversions', prog('F', [1, 4, 5, 1], 'waltz', 88, { inv: true })),
@@ -502,7 +497,7 @@ const L5 = {
       items: [
         drill('l5-u2-i1', 'Review: minor key signatures', 'keySignatures', { maxAcc: 3, minor: true }),
         read('l5-u2-i2', 'Legato, staccato and slurs',
-          '<p><strong>Articulation</strong> is how notes join or separate.</p><ul><li><strong>Legato</strong>: connected. The next key goes down as the previous one comes up, like walking.</li><li><strong>Staccato</strong> (dot above the note): short and detached. Release the key quickly with a small bounce from the wrist.</li><li><strong>Slur</strong> (curved line over different notes): play legato and lift slightly at the end of it.</li><li><strong>Accent</strong> (&gt;): stronger than its neighbours.</li></ul>'),
+          '<p><strong>Articulation</strong> is how notes join or separate.</p><ul><li><strong>Legato</strong>: connected. The next key goes down as the previous one comes up, like walking.</li><li><strong>Staccato</strong> (a dot by the notehead, on the side away from the stem): short and detached. Release the key quickly with a small bounce from the wrist.</li><li><strong>Slur</strong> (curved line over different notes): play legato and lift slightly at the end of it.</li><li><strong>Accent</strong> (&gt;): stronger than its neighbours.</li></ul>'),
         ex('l5-u2-i3', 'Legato then staccato in G', {
           id: 'l5-u2-i3-ex', title: 'Legato then staccato', key: 'G', time: [4, 4], tempo: 88, startTempo: 56,
           treble: 'G4:1/1 A4:1/2 B4:1/3 C5:1/4 D5:1/5 C5:1/4 B4:1/3 A4:1/2 G4:0.5/1 r:0.5 B4:0.5/3 r:0.5 D5:0.5/5 r:0.5 B4:0.5/3 r:0.5 G4:2/1 r:2',
@@ -758,7 +753,7 @@ const L7 = {
       items: [
         ex('l7-u3-i1', 'Warm-up: A harmonic minor', sc('A', 'harmonicMinor', 2, 'both', 0.5, 80)),
         read('l7-u3-i2', 'Sixteenth notes and 3/8',
-          '<p>A <strong>sixteenth note</strong> is a quarter of a beat. Count four to a beat: "<strong>1 e and a</strong>".</p><p>Für Elise is in <strong>3/8</strong>: three eighth notes per bar, felt as one gentle pulse per bar. Each bar holds six sixteenths.</p><ul><li>Count the sixteenths slowly at first, then feel only the bar.</li><li>Keep sixteenths even when they pass between hands: listen for a single line.</li></ul>'),
+          '<p>A <strong>sixteenth note</strong> is a quarter of a quarter-note beat. In 4/4 count four to a beat: "<strong>1 e and a</strong>".</p><p>Für Elise is in <strong>3/8</strong>: three eighth notes per bar, felt as one gentle pulse per bar. Each bar holds six sixteenths, two to each eighth note.</p><ul><li>Count the sixteenths slowly at first, then feel only the bar.</li><li>Keep sixteenths even when they pass between hands: listen for a single line.</li></ul>'),
         ex('l7-u3-i3', 'Rhythm: sixteenth notes', rhy(5, 4, 60)),
         ex('l7-u3-i4', 'The opening turn', {
           id: 'l7-u3-i4-ex', title: 'The opening turn', key: 'Am', time: [3, 8], tempo: 72, startTempo: 40,
@@ -873,7 +868,7 @@ const L8 = {
       items: [
         ex('l8-u2-i1', 'Warm-up: C major arpeggio, four octaves', arp('C', 'maj', 4, 'both', 0.5, 72)),
         read('l8-u2-i2', 'Dominant and diminished sevenths',
-          '<p>The <strong>dominant 7th</strong> arpeggio (G B D F) has four notes per octave, so the hand covers it without stretching: the thumb passes under once per octave.</p><p>The <strong>diminished 7th</strong> (B D F A♭) is built entirely of minor thirds, so it divides the octave equally. There are only three different diminished seventh chords; each can resolve to several keys, which is why composers use it for drama and surprise, as Bach does in the C major Prelude.</p>'),
+          '<p>The <strong>dominant 7th</strong> arpeggio (G B D F) has four notes per octave, so the hand covers it without stretching: the thumb passes under once per octave.</p><p>The <strong>diminished 7th</strong> (B D F A♭) is built from four gaps of three half steps (A♭ up to B is written as an augmented second, but sounds like a minor third), so it divides the octave equally. There are only three different diminished seventh chords; each can resolve to several keys, which is why composers use it for drama and surprise, as Bach does in the C major Prelude.</p>'),
         ex('l8-u2-i3', 'G7 arpeggio', arp('G', 'dom7', 2, 'both', 0.5, 72), ['R', 'L', 'both']),
         ex('l8-u2-i4', 'D7 arpeggio', arp('D', 'dom7', 2, 'both', 0.5, 72), ['R', 'L', 'both']),
         ex('l8-u2-i5', 'Diminished 7th on C', arp('C', 'dim7', 2, 'both', 0.5, 66), ['R', 'L', 'both']),

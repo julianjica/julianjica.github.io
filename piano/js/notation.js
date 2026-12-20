@@ -228,16 +228,24 @@ export function renderFlash(container, { clef = 'treble', notes = [], key = 'C',
 }
 
 /**
- * A short line of music for lesson figures.
- * tokens: "C4:q", "C4+E4:h", "r:w", "F#4:8", "|" (bar line). Durations: w h q 8 hd qd.
- * labels: one text per note or rest, printed under it ('' for none).
+ * A short example of music for lesson figures: one staff, or a grand staff when `bass` is given.
+ * Tokens: "C4:q", "C4+E4+G4:h" (chord), "r:w" (rest), "F#4:8", "|" (bar line).
+ *   Durations: w h q 8 16, with a trailing d for dotted (hd, qd, 8d).
+ *   Suffixes: "~" ties to the next note; ".st" staccato, ".ac" accent, ".te" tenuto, ".fe" fermata (combine: ".st.ac").
+ * labels / bassLabels: text under each note or rest of that staff, on one baseline ('' for none).
+ * above: text over each treble note (chord symbols). slurs: "0-3,4-7" (treble note indexes; "b0-3" for bass).
+ * dyn: labels are dynamics, set in bold italic.
  */
-export function renderLine(container, { clef = 'treble', tokens = [], key = 'C', labels = [], time = null }) {
+export function renderLine(container, o) {
   const F = VF();
+  const { clef = 'treble', tokens = [], bass = null, key = 'C', labels = [], bassLabels = [], above = [], slurs = '', time = null, dyn = false } = o;
   container.innerHTML = '';
   const zoom = container.clientWidth > 520 ? 1.35 : 1.1;
   const width = Math.max(260, (container.clientWidth || 520) / zoom);
-  const h = labels.some(Boolean) ? 150 : 124;
+  const top = 10;
+  const grand = Array.isArray(bass) && bass.length > 0;
+  const gap = 150; // between staff tops, with room for labels
+  const h = top + (grand ? gap : 0) + (labels.some(Boolean) || bassLabels.some(Boolean) ? 132 : 112);
   const r = new F.Renderer(container, F.Renderer.Backends.SVG);
   r.resize(width, h);
   const ctx = r.getContext();
@@ -246,39 +254,92 @@ export function renderLine(container, { clef = 'treble', tokens = [], key = 'C',
   svg.removeAttribute('height');
   svg.style.width = '100%';
   svg.style.height = 'auto';
-  const st = new F.Stave(6, 10, width - 12).addClef(clef);
-  if (key !== 'C') st.addKeySignature(key);
-  if (time) st.addTimeSignature(time);
-  st.setContext(ctx).draw();
-  const restKey = clef === 'bass' ? 'd/3' : 'b/4';
-  let li = 0;
-  const tickables = tokens.map((t) => {
-    if (t === '|') return new F.BarNote();
-    const [pitch, dur = 'q'] = t.split(':');
-    const rest = pitch === 'r';
-    const keys = rest ? [restKey] : pitch.split('+').map((n) => vfKey(midiFromName(n), key));
-    const n = new F.StaveNote({ clef, keys, duration: dur.replace('d', '') + (rest ? 'r' : '') });
-    if (dur.endsWith('d')) F.Dot.buildAndAttach([n], { all: true });
-    n.__label = labels[li++] || '';
-    return n;
+  const x0 = grand ? 16 : 6;
+  const mkStave = (y, cl) => {
+    const st = new F.Stave(x0, y, width - x0 - 6).addClef(cl);
+    if (key !== 'C') st.addKeySignature(key);
+    if (time) st.addTimeSignature(time);
+    return st.setContext(ctx);
+  };
+  const st1 = mkStave(top, grand ? 'treble' : clef);
+  const st2 = grand ? mkStave(top + gap, 'bass') : null;
+  if (grand) {
+    const sx = Math.max(st1.getNoteStartX(), st2.getNoteStartX());
+    st1.setNoteStartX(sx); st2.setNoteStartX(sx);
+  }
+  st1.draw();
+  if (st2) {
+    st2.draw();
+    new F.StaveConnector(st1, st2).setType(F.StaveConnector.type.BRACE).setContext(ctx).draw();
+    new F.StaveConnector(st1, st2).setType(F.StaveConnector.type.SINGLE_LEFT).setContext(ctx).draw();
+  }
+  const ART = { st: 'a.', ac: 'a>', te: 'a-', fe: 'a@a' };
+  // Keep the spelling the author wrote (Eb4 stays E-flat, D#4 stays D-sharp).
+  const asWritten = (n) => { midiFromName(n); const m = /^([A-Ga-g])([#b]?)(-?\d)$/.exec(n); return `${m[1].toLowerCase()}${m[2]}/${m[3]}`; };
+  const build = (toks, cl, labs, ab) => {
+    const restKey = cl === 'bass' ? 'd/3' : 'b/4';
+    let li = 0;
+    const notes = [];
+    const ticks = toks.map((t) => {
+      if (t === '|') return new F.BarNote();
+      const tie = t.endsWith('~');
+      const [core, ...mods] = t.replace(/~$/, '').split('.');
+      const [pitch, dur = 'q'] = core.split(':');
+      const rest = pitch === 'r';
+      const keys = rest ? [restKey] : pitch.split('+').map(asWritten);
+      const n = new F.StaveNote({ clef: cl, keys, duration: dur.replace('d', '') + (rest ? 'r' : ''), auto_stem: !rest });
+      if (dur.endsWith('d')) F.Dot.buildAndAttach([n], { all: true });
+      mods.forEach((m) => { if (ART[m]) n.addModifier(new F.Articulation(ART[m]).setPosition(m === 'fe' ? F.Modifier.Position.ABOVE : F.Modifier.Position.BELOW), 0); });
+      n.__label = labs[li] || '';
+      n.__above = ab[li] || '';
+      n.__tie = tie && !rest;
+      li++;
+      notes.push(n);
+      return n;
+    });
+    return { ticks, notes };
+  };
+  const a = build(tokens, grand ? 'treble' : clef, labels, above);
+  const b = grand ? build(bass, 'bass', bassLabels, []) : null;
+  const mkVoice = (ticks) => new F.Voice({ num_beats: 4, beat_value: 4 }).setMode(F.Voice.Mode.SOFT).addTickables(ticks);
+  const v1 = mkVoice(a.ticks);
+  const v2 = b ? mkVoice(b.ticks) : null;
+  F.Accidental.applyAccidentals([v1], key);
+  if (v2) F.Accidental.applyAccidentals([v2], key);
+  const beams = [...F.Beam.generateBeams(a.notes), ...(b ? F.Beam.generateBeams(b.notes) : [])];
+  const fmt = new F.Formatter();
+  fmt.joinVoices([v1]);
+  if (v2) fmt.joinVoices([v2]);
+  fmt.format(v2 ? [v1, v2] : [v1], width - st1.getNoteStartX() - 24);
+  v1.draw(ctx, st1);
+  if (v2) v2.draw(ctx, st2);
+  beams.forEach((bm) => bm.setContext(ctx).draw());
+  // Ties and slurs.
+  const curves = (notes) => notes.forEach((n, i) => {
+    if (!n.__tie) return;
+    const nx = notes.slice(i + 1).find((m) => !m.isRest());
+    if (nx) new F.StaveTie({ first_note: n, last_note: nx, first_indices: [0], last_indices: [0] }).setContext(ctx).draw();
   });
-  const voice = new F.Voice({ num_beats: 4, beat_value: 4 }).setMode(F.Voice.Mode.SOFT).addTickables(tickables);
-  F.Accidental.applyAccidentals([voice], key);
-  const beams = F.Beam.generateBeams(tickables.filter((t) => t instanceof F.StaveNote));
-  new F.Formatter().joinVoices([voice]).format([voice], width - st.getNoteStartX() - 24);
-  voice.draw(ctx, st);
-  beams.forEach((b) => b.setContext(ctx).draw());
-  // Labels on one baseline under the staff, centred on each note.
-  const y = st.getYForLine(4) + 44;
-  tickables.forEach((n) => {
-    if (!n.__label) return;
+  curves(a.notes);
+  if (b) curves(b.notes);
+  String(slurs || '').split(',').filter(Boolean).forEach((sp) => {
+    const onBass = sp.startsWith('b');
+    const [i, j] = sp.replace(/^b/, '').split('-').map(Number);
+    const list = onBass && b ? b.notes : a.notes;
+    if (list[i] && list[j]) new F.Curve(list[i], list[j], { cps: [{ x: 0, y: 14 }, { x: 0, y: 14 }] }).setContext(ctx).draw();
+  });
+  // Text on fixed baselines, centred on each note.
+  const put = (n, txt, y, cls) => {
     const bb = n.getBoundingBox();
     const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     t.setAttribute('x', bb ? bb.getX() + bb.getW() / 2 : n.getAbsoluteX());
     t.setAttribute('y', y);
     t.setAttribute('text-anchor', 'middle');
-    t.setAttribute('class', 'fig-label');
-    t.textContent = n.__label;
+    t.setAttribute('class', cls);
+    t.textContent = txt;
     svg.appendChild(t);
-  });
+  };
+  const labCls = dyn ? 'fig-label dyn' : 'fig-label';
+  a.notes.forEach((n) => { if (n.__label) put(n, n.__label, st1.getYForLine(4) + 44, labCls); if (n.__above) put(n, n.__above, st1.getYForLine(0) - 24, 'chord-sym'); });
+  if (b) b.notes.forEach((n) => { if (n.__label) put(n, n.__label, st2.getYForLine(4) + 44, labCls); });
 }

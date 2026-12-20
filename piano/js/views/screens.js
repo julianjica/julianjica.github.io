@@ -14,6 +14,7 @@ import { noteName, SCALES, MAJOR_KEYS, diatonicTriad, chordName } from '../theor
 import { esc, icon, KIND_LABEL, pct, toast, seg, bindSeg, keepAwake } from '../ui.js';
 import { session } from '../session.js';
 import { mountFigures } from '../figures.js';
+import { LESSON_FIGS } from '../lesson-figs.js';
 
 const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${Math.round(m)} min`);
 
@@ -153,7 +154,7 @@ export function itemView(root, id) {
       <div class="page-head"><div><a class="btn ghost" href="${back}">${icon('back')}<span>Back</span></a>
         <h1 style="margin-top:8px">${esc(it.title)}</h1><p>${esc(sub)}</p></div></div>
       <div class="read-page">
-        <article class="panel read-card prose">${it.body || ''}</article>
+        <article class="panel read-card prose">${it.body || ''}${LESSON_FIGS[id] || ''}</article>
         <aside class="side"><div class="panel">
           <p class="muted small">${it.type === 'offline' ? 'The app can’t check this one. Do it properly, then tick it off.' : 'Read it once, then put it straight into practice in the next step.'}</p>
           <button class="btn primary" id="done" style="width:100%">${done ? 'Done' : it.type === 'offline' ? 'I did this' : 'Got it'}</button>

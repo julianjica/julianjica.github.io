@@ -30,13 +30,24 @@ export function mountFigures(root) {
   });
   const lines = [...root.querySelectorAll('[data-staff]')];
   const drawLines = () => lines.forEach((fig) => {
-    renderLine(fig.querySelector('.fig-staff'), {
-      clef: fig.dataset.staff,
-      tokens: names(fig.dataset.notes),
-      labels: (fig.dataset.labels || '').split('|'),
-      key: fig.dataset.key || 'C',
-      time: fig.dataset.time || null,
-    });
+    const d = fig.dataset;
+    try {
+      renderLine(fig.querySelector('.fig-staff'), {
+        clef: d.staff,
+        tokens: names(d.notes),
+        bass: d.bass ? names(d.bass) : null,
+        labels: (d.labels || '').split('|'),
+        bassLabels: (d.bassLabels || '').split('|'),
+        above: (d.above || '').split('|'),
+        slurs: d.slurs || '',
+        key: d.key || 'C',
+        time: d.time || null,
+        dyn: !!d.dyn,
+      });
+    } catch (e) {
+      console.error('figure failed', d.notes, e);
+      fig.querySelector('.fig-staff').innerHTML = '';
+    }
   });
   drawLines();
   let w = root.clientWidth;
