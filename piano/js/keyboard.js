@@ -80,6 +80,32 @@ export function keyboard(container, { lo = 48, hi = 84, playable = true, labels 
       el.classList.add(cls);
       setTimeout(() => el.classList.remove(cls), 450);
     },
+    /** Big finger numbers on the keys to play now: { midi: finger }. */
+    fingers(map = {}) {
+      container.querySelectorAll('.kb-f').forEach((x) => x.remove());
+      Object.entries(map).forEach(([m, f]) => {
+        const el = els.get(+m);
+        if (!el || !f) return;
+        const b = document.createElement('i');
+        b.className = 'kb-f';
+        b.textContent = f;
+        el.appendChild(b);
+      });
+    },
+    /** Shade the five keys under each hand, numbered: [{ finger: midi }, ...]. */
+    position(maps = []) {
+      els.forEach((el) => el.classList.remove('is-pos'));
+      container.querySelectorAll('.kb-p').forEach((x) => x.remove());
+      maps.forEach((pos) => Object.entries(pos || {}).forEach(([f, m]) => {
+        const el = els.get(+m);
+        if (!el) return;
+        el.classList.add('is-pos');
+        const b = document.createElement('i');
+        b.className = 'kb-p';
+        b.textContent = f;
+        el.appendChild(b);
+      }));
+    },
     mark(midis, cls) { midis.forEach((m) => els.get(m)?.classList.add(cls)); },
     clear(cls) { els.forEach((el) => el.classList.remove(cls)); },
     destroy() { offOn(); offOff(); },

@@ -1,5 +1,6 @@
 // Exercise model: normalise, split into bars, build the playing timeline.
 import { parseMelody } from './theory.js';
+import { applyFingering } from './fingering.js';
 
 export const barBeats = (time) => (time[0] * 4) / time[1];
 
@@ -10,6 +11,7 @@ export function normalize(ex) {
   e.startTempo = e.startTempo || Math.max(30, Math.round(e.tempo * 0.6 / 2) * 2);
   e.length = Math.max(total(e.treble), total(e.bass));
   e.bars = Math.ceil(e.length / barBeats(e.time) - 1e-6);
+  applyFingering(e);
   return e;
 }
 const total = (evs) => evs.reduce((s, x) => s + x.d, 0);

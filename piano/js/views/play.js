@@ -86,7 +86,7 @@ export function mountPlayer(root, opts) {
 
   // Draw the score, shrinking it (never below printed-music size) so the next line is always in view.
   function draw() {
-    const o = { hands: st.hands, maxBarsPerLine: 4 };
+    const o = { hands: st.hands, maxBarsPerLine: 4, fingering: opts.sight ? 'moves' : (get().settings.fingerNumbers || 'all') };
     view = renderExercise($('#music'), ex, o);
     if (view.systems.length < 2) return;
     const k = view.svg.clientWidth / view.width;
@@ -243,7 +243,7 @@ export function mountPlayer(root, opts) {
     else coach('Press Start (or tap the sustain pedal). One bar of clicks counts you in.', ex.notes ? `<span>${esc(ex.notes)}</span>` : '');
   }
 
-  let restartTimer = null, mounted = true;
+  let restartTimer = null, mounted = true, moveAt = null;
   function run(keepResult = false) {
     clearTimeout(restartTimer);
     if (!mounted) return;
@@ -252,14 +252,27 @@ export function mountPlayer(root, opts) {
     setRunning(true);
     if (!keepResult) $('#result').innerHTML = '';
     else clearOnPlay = true;
+    moveAt = null;
     draw();
     const countEl = $('#countin');
     player = new Player(ex, view, kb, {
       hands: st.hands, mode: st.mode, bpm: st.bpm,
       metronome: $('#metro').checked, volume: get().settings.metronomeVolume,
       accompany: true,
-      onStep: (i, n, box) => placeCursor(box),
+      onStep: (i, n, box) => {
+        placeCursor(box);
+        // Once past a hand move, the coach line goes back to its usual words.
+        if (moveAt != null && i > moveAt) { moveAt = null; if (st.mode === 'tempo') coach('Keep going; don’t stop for mistakes.'); else intro(); }
+      },
       onProgress: (beat) => glideTo(beat),
+      onMove: (m) => {
+        moveAt = m.step;
+        const key = noteName(m.midi);
+        const f = m.finger ? `finger ${m.finger}` : 'a finger';
+        coach(m.kind === 'cross'
+          ? (m.finger === 1 ? `Thumb under: pass your ${m.hand} thumb under to ${key}.` : `Cross over: bring ${f} of your ${m.hand} hand over the thumb to ${key}.`)
+          : `Move your ${m.hand} hand: ${f} on ${key}. The shaded keys show the new position.`);
+      },
       onEarly: (beats) => coach(`Too early${beats >= 1.5 ? `, by about ${Math.round(beats)} beats` : ''}: that note did not count. Wait until its key lights up, then play it.`),
       timing: get().settings.timing || 'relaxed',
       onCount: (c) => { countEl.textContent = c || ''; countEl.classList.toggle('show', !!c); },

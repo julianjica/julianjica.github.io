@@ -2,7 +2,7 @@
 import { input } from './input.js';
 import { Metronome, audio, playNote, audioToPerf, timingOffset, outputLatencyMs } from './audio.js';
 
-export const BUILD = 'keyed-v16';
+export const BUILD = 'keyed-v17';
 import { timeline, otherHandEvents, barBeats } from './exercise.js';
 
 export class Player {
@@ -31,6 +31,8 @@ export class Player {
     this.steps.forEach((s) => (this.res.total += s.keys.length));
     this.t0 = null;
     this.relaxed = (this.o.timing || 'relaxed') === 'relaxed';
+    this.handPos = {};
+    this.announced = null;
     this.log = [];
     if (this.o.mode === 'wait') this.startWait(); else this.startTempo();
   }
@@ -44,6 +46,39 @@ export class Player {
     this.stopAccomp?.forEach((s) => s());
     this.stopAccomp = [];
     this.kb?.hint([]);
+    this.kb?.fingers?.({});
+    this.kb?.position?.([]);
+  }
+
+  // ---------- fingering on the keyboard ----------
+  ev(n) { return this.ex[n.staff][n.idx]; }
+  fingerOf(n) {
+    const ev = this.ev(n);
+    const k = ev.notes.indexOf(n.midi);
+    return (ev.fingers && ev.fingers[k]) || (ev.notes.length === 1 ? ev.finger : null) || null;
+  }
+  /** Light step i's keys with their finger numbers (-1: none). */
+  hintStep(i) {
+    if (this.o.showHints === false || i < 0 || !this.steps[i]) { this.kb?.hint([]); this.kb?.fingers?.({}); return; }
+    const st = this.steps[i];
+    this.kb?.hint(st.keys);
+    const fm = {};
+    st.notes.forEach((n) => { const f = this.fingerOf(n); if (f) fm[n.midi] = f; });
+    this.kb?.fingers?.(fm);
+  }
+  /** Show the hand positions for step i, and announce a hand move once. */
+  positionStep(i) {
+    if (this.o.showHints === false || i < 0 || !this.steps[i]) return;
+    this.handPos ||= {};
+    const st = this.steps[i];
+    let moved = null;
+    st.notes.forEach((n) => {
+      const ev = this.ev(n);
+      if (ev.pos) this.handPos[n.staff] = ev.pos;
+      if ((ev.move === 'shift' || ev.move === 'cross') && !moved) moved = { hand: n.staff === 'treble' ? 'right' : 'left', kind: ev.move, finger: this.fingerOf(n), midi: n.midi };
+    });
+    this.kb?.position?.(Object.values(this.handPos));
+    if (moved && this.announced !== i) { this.announced = i; this.o.onMove?.({ ...moved, step: i }); }
   }
 
   // ---------- wait mode ----------
@@ -57,7 +92,8 @@ export class Player {
     const st = this.steps[this.i];
     if (!st) return this.finish();
     this.view.mark(st, 'n-cur');
-    this.kb?.hint(this.o.showHints === false ? [] : st.notes.map((n) => n.midi));
+    this.hintStep(this.i);
+    this.positionStep(this.i);
     this.o.onStep?.(this.i, this.steps.length, this.view.stepBox(st));
   }
   onWaitNote({ midi }) {
@@ -159,7 +195,10 @@ export class Player {
       if (this.o.showHints !== false) {
         const lead = Math.min(0.5, 500 / this.msPerBeat);
         const nx = this.steps.findIndex((s, i) => s.beat <= beat + lead && this.expect.some((x) => x.si === i && !x.done));
-        if (nx !== this.hintAt) { this.hintAt = nx; this.kb?.hint(nx >= 0 ? this.steps[nx].keys : []); }
+        if (nx !== this.hintAt) { this.hintAt = nx; this.hintStep(nx); }
+        // The hand position, and any move, show a beat ahead so there is time to get there.
+        const px = this.steps.findIndex((s, i) => s.beat <= beat + 1 && this.expect.some((x) => x.si === i && !x.done));
+        if (px >= 0 && px !== this.posAt) { this.posAt = px; this.positionStep(px); }
       }
       // Expire unplayed notes.
       const win = this.late();
@@ -170,7 +209,11 @@ export class Player {
       this.raf = requestAnimationFrame(loop);
     };
     this.cur = -1;
+    this.positionStep(0);   // where the hands start, shown during the count-in
     this.hintAt = null;
+    this.posAt = null;
+    this.handPos = {};
+    this.announced = null;
     this.raf = requestAnimationFrame(loop);
   }
   anchor(t0) {

@@ -474,3 +474,15 @@ dialog.sheet form { margin-top: 18px; display: flex; justify-content: flex-end; 
 /* Run report: a quiet link under a tempo result. */
 .result .linkish { margin-top: 10px; background: none; border: 0; padding: 6px 0; min-height: 44px; color: var(--muted, #6b6b6b); text-decoration: underline; font: inherit; font-size: .85rem; cursor: pointer; }
 .result .rep-text { width: 100%; margin-top: 10px; font: .75rem/1.4 ui-monospace, monospace; }
+
+/* Fingering on the keyboard: the five keys under the hand are shaded and numbered at the top;
+   the key to play now carries its finger number large. */
+.kb .kb-w.is-pos { background: #dce8f1; }
+.kb .kb-b.is-pos { background: #34506a; }
+.kb .kb-p { position: absolute; top: 4px; left: 0; right: 0; text-align: center; font: 700 13px/1 'Atkinson', sans-serif; font-style: normal; color: var(--ink-2); pointer-events: none; }
+.kb .kb-b .kb-p { color: #dbe6ef; }
+.kb .kb-f { position: absolute; left: 50%; top: 64%; transform: translateX(-50%); width: 30px; height: 30px; border-radius: 50%; background: var(--cover); color: #fff; display: grid; place-items: center; font: 700 18px/1 'Atkinson', sans-serif; font-style: normal; z-index: 3; pointer-events: none; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.kb .kb-b .kb-f { top: 18%; width: 26px; height: 26px; font-size: 16px; background: #fff; color: var(--cover); }
+.kb.compact .kb-f { top: 60%; width: 24px; height: 24px; font-size: 15px; }
+.kb .kb-w.is-hint.is-pos, .kb .kb-w.is-hint { background: var(--hint); }
+.kb .kb-w:has(.kb-f) > span { visibility: hidden; }

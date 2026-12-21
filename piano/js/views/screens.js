@@ -376,6 +376,8 @@ export function settingsView(root) {
         <p class="muted small" id="tmHelp"></p>
         <div class="field"><label for="cm">Position marker in the music</label>
           <select id="cm">${[['glide', 'Glides along with the beat'], ['jump', 'Jumps from note to note']].map(([v, l]) => `<option value="${v}" ${(s.cursorMotion || 'glide') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="field"><label for="fn">Finger numbers in the music</label>
+          <select id="fn">${[['all', 'On every note'], ['moves', 'Only where the hand moves']].map(([v, l]) => `<option value="${v}" ${(s.fingerNumbers || 'all') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       </div>
       <div class="panel" style="padding:18px 22px">
         <h3>Timing check</h3>
@@ -419,6 +421,7 @@ export function settingsView(root) {
   tmHelp();
   $('#tm').onchange = (e) => { update((st) => { st.settings.timing = e.target.value; }); tmHelp(); };
   $('#cm').onchange = (e) => update((st) => { st.settings.cursorMotion = e.target.value; });
+  $('#fn').onchange = (e) => update((st) => { st.settings.fingerNumbers = e.target.value; });
   $('#sm').onchange = (e) => update((st) => { st.settings.soundWhenMidi = e.target.checked; });
   $('#ss').onchange = (e) => update((st) => { st.settings.screenSound = e.target.checked; });
   $('#test').onclick = () => [60, 64, 67, 72].forEach((m, i) => playNote(m, { when: audio().currentTime + i * 0.2, duration: 0.6 }));

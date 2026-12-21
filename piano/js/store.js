@@ -42,6 +42,7 @@ const DEFAULT = () => ({
     showNoteNames: false,
     timing: 'relaxed',       // relaxed | standard | strict: how close to the click a note must land
     cursorMotion: 'glide',   // glide | jump: how the position marker moves through the music
+    fingerNumbers: 'all',    // all | moves: finger numbers on every note, or only where the hand moves
     midiInput: null,         // preferred device id
   },
   items: {},     // itemId -> { done, best: {acc, tempo}, attempts, stage, updated }

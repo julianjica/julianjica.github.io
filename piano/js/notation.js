@@ -29,10 +29,24 @@ function makeNote(ev, clef, key, opts) {
     const pairs = ev.notes.map((m, i) => ({ m, k: (ev.names && vfName(ev.names[i])) || vfKey(m, key) })).sort((a, b) => a.m - b.m);
     const sorted = pairs.map((p) => p.m);
     note = new F.StaveNote({ clef, keys: pairs.map((p) => p.k), duration: dur, auto_stem: true });
-    if (ev.finger && opts.fingering) {
-      const f = new F.FretHandFinger(String(ev.finger));
-      f.setPosition(clef === 'bass' ? F.Modifier.Position.BELOW : F.Modifier.Position.ABOVE);
-      note.addModifier(f, clef === 'bass' ? 0 : sorted.length - 1);
+    // Finger numbers: 'all' on every note, 'moves' only where the hand starts or changes position.
+    const show = opts.fingering === 'moves' ? ev.move === 'start' || ev.move === 'shift' || ev.move === 'cross' : !!opts.fingering;
+    if (show) {
+      const pos = clef === 'bass' ? F.Modifier.Position.BELOW : F.Modifier.Position.ABOVE;
+      if (ev.fingers && ev.fingers.length === ev.notes.length && ev.notes.length > 1) {
+        // A chord: every note's finger, stacked beside its note head.
+        pairs.forEach((p, i) => {
+          const f = ev.fingers[ev.notes.indexOf(p.m)];
+          if (!f) return;
+          const fm = new F.FretHandFinger(String(f));
+          fm.setPosition(F.Modifier.Position.LEFT);
+          note.addModifier(fm, i);
+        });
+      } else if (ev.finger) {
+        const f = new F.FretHandFinger(String(ev.finger));
+        f.setPosition(pos);
+        note.addModifier(f, clef === 'bass' ? 0 : sorted.length - 1);
+      }
     }
   }
   attachDots(F, note, dur);

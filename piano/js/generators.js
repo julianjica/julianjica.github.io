@@ -885,17 +885,22 @@ const intervalsImpl = (p, rnd) => {
     const t = tonic0[h], [mlo, mhi] = ranges[h];
     const steps = n - 1;
     const up = rnd() < 0.5;
+    // Up to a 5th, the hand stays in its five-finger position on the tonic (one finger per key,
+    // as in every beginner method), so each scale step has one finger and the hand never moves.
+    // Wider intervals need the hand to move: the thumb (RH) or fifth finger (LH) takes the lower note.
+    const inPos = maxI <= 5;
     const ok = [];
-    for (let i = -10; i <= 14; i++) {
+    for (let i = inPos ? 0 : -10; i <= (inPos ? 4 : 14); i++) {
       const j = up ? i + steps : i - steps;
+      if (inPos && (j < 0 || j > 4)) continue;
       const a = idxMidi(t, sc, i), c = idxMidi(t, sc, j);
       if (a >= mlo && a <= mhi && c >= mlo && c <= mhi) ok.push(i);
     }
     const i = pickR(ok, rnd);
     const j = up ? i + steps : i - steps;
-    // Thumb (RH) or fifth finger (LH) on the lower note; the upper note on the matching finger.
-    const lowF = h === 'R' ? 1 : 5;
-    const highF = h === 'R' ? Math.min(n, 5) : Math.max(6 - n, 1);
+    const fingerAt = (x) => (h === 'R' ? x + 1 : 5 - x);
+    const lowF = inPos ? fingerAt(Math.min(i, j)) : h === 'R' ? 1 : 5;
+    const highF = inPos ? fingerAt(Math.max(i, j)) : h === 'R' ? Math.min(n, 5) : Math.max(6 - n, 1);
     st.note([idxMidi(t, sc, i)], 2, up ? lowF : highF);
     st.note([idxMidi(t, sc, j)], 2, up ? highF : lowF);
     if (other) other.rest(4);
