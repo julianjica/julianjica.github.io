@@ -260,6 +260,7 @@ export function mountPlayer(root, opts) {
       accompany: true,
       onStep: (i, n, box) => placeCursor(box),
       onProgress: (beat) => glideTo(beat),
+      onEarly: (beats) => coach(`Too early${beats >= 1.5 ? `, by about ${Math.round(beats)} beats` : ''}: that note did not count. Wait until its key lights up, then play it.`),
       timing: get().settings.timing || 'relaxed',
       onCount: (c) => { countEl.textContent = c || ''; countEl.classList.toggle('show', !!c); },
       onBeat: (b) => { if (player?.running) lightBeat(b); },

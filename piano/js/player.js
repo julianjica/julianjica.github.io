@@ -2,7 +2,7 @@
 import { input } from './input.js';
 import { Metronome, audio, playNote, audioToPerf, timingOffset, outputLatencyMs } from './audio.js';
 
-export const BUILD = 'keyed-v15';
+export const BUILD = 'keyed-v16';
 import { timeline, otherHandEvents, barBeats } from './exercise.js';
 
 export class Player {
@@ -152,12 +152,13 @@ export class Player {
       if (cur !== this.cur && cur >= 0) {
         this.cur = cur;
         this.o.onStep?.(cur, this.steps.length, this.view.stepBox(this.steps[cur]));
-        if (!this.relaxed) this.kb?.hint(this.o.showHints === false ? [] : (this.steps[cur + 1] || this.steps[cur]).notes.map((n) => n.midi));
       }
-      // Relaxed: the keys show the next notes still to play, so a learner who falls behind
-      // is shown where they are, not where the click is.
-      if (this.relaxed && this.o.showHints !== false) {
-        const nx = this.stepResult.findIndex((r, i) => this.expect.some((x) => x.si === i && !x.done));
+      // The keys light up just before a note is due (half a beat, at most half a second), and
+      // stay lit until it is played or its time has passed. A key lit long before its beat reads
+      // as "play now" and makes a learner play early, above all before long notes.
+      if (this.o.showHints !== false) {
+        const lead = Math.min(0.5, 500 / this.msPerBeat);
+        const nx = this.steps.findIndex((s, i) => s.beat <= beat + lead && this.expect.some((x) => x.si === i && !x.done));
         if (nx !== this.hintAt) { this.hintAt = nx; this.kb?.hint(nx >= 0 ? this.steps[nx].keys : []); }
       }
       // Expire unplayed notes.
@@ -227,6 +228,9 @@ export class Player {
       // Relaxed: a right key at the wrong moment (a repeat, a correction) is not a wrong note.
       const near = this.relaxed && this.expect.some((x) => x.midi === midi && Math.abs(time - (this.t0 + x.t)) < 4 * this.msPerBeat);
       if (!near) { this.res.extras++; this.kb?.flash(midi, 'is-bad'); }
+      // The right key before its time: say so, instead of silently ignoring it.
+      const ahead = this.expect.find((x) => !x.done && (this.any || x.midi === midi) && time < this.t0 + x.t - early);
+      if (ahead) this.o.onEarly?.(Math.round((this.t0 + ahead.t - time) / this.msPerBeat * 10) / 10);
     }
   }
   paint(si) {
