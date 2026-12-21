@@ -125,7 +125,7 @@ const L1 = {
           '<p>The fastest way to learn a piece is to avoid practising mistakes.</p><ul><li><strong>Slow first.</strong> Start at a tempo where every note is right. The app\'s tempo ladder begins below the target for this reason.</li><li><strong>Small chunks.</strong> Work on two bars at a time, then join them by overlapping one note into the next chunk.</li><li><strong>Hardest bars first,</strong> while you are fresh.</li><li><strong>Raise the tempo in small steps,</strong> only after two clean runs.</li><li>When a mistake appears, stop, play that spot slowly three times, then continue.</li></ul>'),
         piece('l1-u4-i3', 'p-lightly-row'),
         ex('l1-u4-i4', 'Left hand: C position steps', ff('C', 'L', 'steps', 72)),
-        drill('l1-u4-i5', 'Ear: same, step or skip?', 'intervals', { set: [0, 2, 4], mode: 'up' }),
+        drill('l1-u4-i5', 'Ear: same, step or skip?', 'stepSkip', {}),
         piece('l1-u4-i6', 'p-ode-easy'),
         improv('l1-u4-i7', 'Make up your own tune',
           '<p>Keep your right hand in C position and play anything you like over the backing. Some ideas:</p><ul><li>Play a short idea of three or four notes, then repeat it.</li><li>Use only steps at first, then add a skip.</li><li>End your tune on C: it sounds like home.</li></ul><p>There are no wrong answers here. Listening to what you play is the point.</p>',

@@ -3,7 +3,7 @@ import { get, update, today } from './store.js';
 import { nextItem, currentLevel, ALL, isDone, PIECES, LEVELS } from './course.js';
 import { dueCards, stats } from './srs.js';
 
-const PLAN_V = 2; // bump when the plan format changes
+const PLAN_V = 3; // bump when the plan format changes (today's ticks are kept)
 const CIRCLE = ['C', 'G', 'F', 'D', 'Bb', 'A', 'Eb', 'E', 'Ab', 'B', 'Db', 'F#'];
 
 /** Keys a learner at this level should be working in. */
@@ -33,11 +33,26 @@ export function sightSpec(level) {
   return { gen: 'sightReading', level, hand: level <= 2 ? (dayIndex() % 2 ? 'L' : 'R') : 'both', bars: level <= 3 ? 8 : 12 };
 }
 
+// Ear training follows what the path has taught, from the first day:
+//   1. higher or lower (melodic direction), no names needed;
+//   2. after C position: play back a note from C–G, and same/step/skip;
+//   3. a whole octave of C by ear, then intervals once they are taught (level 2),
+//      scale degrees once the cadence and degrees are taught (level 3).
 export function earParams(level) {
-  if (level <= 1) return { drill: 'intervals', params: { set: [2, 4, 7, 12], mode: 'up' } };
-  if (level <= 3) return dayIndex() % 2
-    ? { drill: 'intervals', params: { set: [2, 3, 4, 5, 7, 12], mode: 'up' } }
-    : { drill: 'scaleDegrees', params: { key: 'C' } };
+  const d = dayIndex();
+  if (level <= 1) {
+    if (!isDone('l1-u1-i6')) return { drill: 'pitchDirection', params: { gaps: ['far', 'near'] } };
+    if (!isDone('l1-u4-i5')) return d % 2
+      ? { drill: 'echo', params: { notes: ['C4', 'D4', 'E4', 'F4', 'G4'] } }
+      : { drill: 'pitchDirection', params: { gaps: ['near', 'close'], same: true } };
+    return d % 2 ? { drill: 'echo', params: { notes: ['C4', 'D4', 'E4', 'F4', 'G4'] } } : { drill: 'stepSkip', params: {} };
+  }
+  const octave = { drill: 'echo', params: { notes: ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'] } };
+  if (level === 2) return isDone('l2-u3-i6') && d % 2 ? { drill: 'intervals', params: { set: [2, 4, 5, 7], mode: 'up' } } : octave;
+  if (level === 3) return [
+    { drill: 'intervals', params: { set: [2, 3, 4, 5, 7, 12], mode: 'up' } },
+    isDone('l3-u3-i6') ? { drill: 'scaleDegrees', params: { key: 'C' } } : octave,
+  ][d % 2];
   if (level <= 5) return [
     { drill: 'intervals', params: { set: [1, 2, 3, 4, 5, 6, 7, 8, 9, 12], mode: dayIndex() % 2 ? 'down' : 'up' } },
     { drill: 'chords', params: { qualities: ['maj', 'min', 'dim', 'aug'] } },
@@ -85,7 +100,11 @@ export function buildPlan() {
     { kind: 'sight', title: 'Sight-reading', minutes: m(7),
       detail: 'New music every day. Play it once through at a slow tempo; keep going after mistakes.', route: `#/gen?spec=${enc(sightSpec(level))}&sight=1&seed=${dayIndex()}` },
     { kind: 'ear', title: 'Ear training', minutes: m(6),
-      detail: { intervals: 'Hear an interval, find it on the piano.', chords: 'Hear a chord, name its quality.', scaleDegrees: 'Hear a note in a key, play it back.' }[ear.drill],
+      detail: {
+        pitchDirection: 'Two notes: is the second higher or lower? The first step in ear training.',
+        stepSkip: 'Two notes in C position: same, step or skip?',
+        echo: 'Hear a note after C and find it on the piano.',
+        intervals: 'Hear an interval, find it on the piano.', chords: 'Hear a chord, name its quality.', scaleDegrees: 'Hear a note in a key, play it back.' }[ear.drill],
       route: `#/drill/${ear.drill}?p=${enc(ear.params)}` },
     { kind: 'piece', title: piece ? `Repertoire: ${piece.title}` : 'Repertoire', minutes: m(9),
       detail: piece && piece.polish ? 'Polish a piece you know: dynamics, phrasing, a performance run.' : 'Work in short sections, hands separately first.', route: piece ? piece.route : '#/pieces' },
@@ -119,6 +138,11 @@ export function todaysPlan(force = false) {
   const s = get();
   if (!force && s.plan && s.plan.v === PLAN_V && s.plan.date === today() && s.plan.minutes === s.settings.dailyMinutes) return s.plan;
   const p = { ...buildPlan(), minutes: s.settings.dailyMinutes, v: PLAN_V };
+  // A rebuilt plan on the same day keeps the blocks already ticked off.
+  if (s.plan && s.plan.date === p.date) {
+    const was = new Set(s.plan.blocks.filter((b) => b.done).map((b) => b.kind));
+    p.blocks.forEach((b) => { if (was.has(b.kind)) b.done = true; });
+  }
   update((st) => { st.plan = p; });
   return p;
 }

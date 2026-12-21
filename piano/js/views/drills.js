@@ -15,6 +15,17 @@ const DEGREE_NAME = ['1 · do', '2 · re', '3 · mi', '4 · fa', '5 · sol', '6 
 export const DRILL_TITLE = {
   noteReading: 'Note reading', intervals: 'Intervals by ear', chords: 'Chord qualities by ear',
   keySignatures: 'Key signatures', scaleDegrees: 'Scale degrees by ear',
+  pitchDirection: 'Ear: higher or lower?', stepSkip: 'Ear: same, step or skip?', echo: 'Ear: play it back',
+};
+
+// What each ear drill asks, in plain words, for the top of the drill page.
+export const DRILL_INTRO = {
+  pitchDirection: 'Ear training starts here: two notes, and you say whether the second is higher or lower. No note names needed. Tap Hear again as often as you like.',
+  stepSkip: 'Two notes in C position. Is the second the same key, the next key (a step), or one key further (a skip)? The same shapes you read on the staff.',
+  echo: 'You hear the home note (lit on the keyboard), then a new note. Find the new note by ear: hum it, then try keys until one matches. Each correct first try counts.',
+  intervals: 'You hear two notes; the first is lit on the keyboard. Find the second by ear. Sing the reference tune from the lesson if you are stuck.',
+  scaleDegrees: 'You hear a short chord progression that sets the key, then one note. Find that note on the piano.',
+  chords: 'You hear a chord, then its notes one by one. Choose its quality.',
 };
 
 /**
@@ -105,6 +116,77 @@ function intervalQ(mode, st) {
   };
 }
 
+// ---------- First ear skills: direction, step or skip, echo ----------
+// Taught before intervals, as in Kodály and Gordon's sequence: hear the shape of a melody
+// (up, down, same; step or leap), then match single pitches, then name distances.
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const GAPS = { far: [7, 12], near: [3, 5], close: [1, 2] };
+function pitchDirectionQs(p) {
+  const gaps = p.gaps || ['far', 'near'];
+  const out = gaps.map((g) => ({
+    cardId: `hl:${g}`, kind: 'choose', fresh() {
+      const d = rnd(...GAPS[g]) * (Math.random() < 0.5 ? -1 : 1);
+      const a = rnd(57, 69), b = a + d;
+      return {
+        prompt: p.same ? 'Is the second note higher, lower or the same?' : 'Is the second note higher or lower?',
+        play: () => { playNote(a, { duration: 0.8 }); playNote(b, { when: audio().currentTime + 0.9, duration: 1 }); },
+        choices: p.same ? [['up', 'Higher'], ['same', 'Same'], ['down', 'Lower']] : [['up', 'Higher'], ['down', 'Lower']],
+        check: (x) => x === (d > 0 ? 'up' : 'down'),
+        answer: `${d > 0 ? 'Higher' : 'Lower'}: ${noteName(a)} → ${noteName(b)}`,
+      };
+    },
+  }));
+  if (p.same) out.push({
+    cardId: 'hl:same', kind: 'choose', fresh() {
+      const a = rnd(57, 69);
+      return {
+        prompt: 'Is the second note higher, lower or the same?',
+        play: () => { playNote(a, { duration: 0.8 }); playNote(a, { when: audio().currentTime + 0.9, duration: 1 }); },
+        choices: [['up', 'Higher'], ['same', 'Same'], ['down', 'Lower']],
+        check: (x) => x === 'same',
+        answer: `Same: ${noteName(a)} twice`,
+      };
+    },
+  });
+  return out;
+}
+const C_POS = [60, 62, 64, 65, 67];   // C D E F G
+function stepSkipQs() {
+  const make = (kind, span) => ({
+    cardId: `ss:${kind}`, kind: 'choose', fresh() {
+      const dir = span && Math.random() < 0.5 ? -1 : 1;
+      const i = dir > 0 ? rnd(0, 4 - span) : rnd(span, 4);
+      const a = C_POS[i], b = C_POS[i + dir * span];
+      return {
+        prompt: 'Same key, a step, or a skip?',
+        play: () => { playNote(a, { duration: 0.8 }); playNote(b, { when: audio().currentTime + 0.9, duration: 1 }); },
+        choices: [['same', 'Same'], ['step', 'Step'], ['skip', 'Skip']],
+        check: (x) => x === kind,
+        answer: `${kind[0].toUpperCase() + kind.slice(1)}: ${noteName(a)} → ${noteName(b)}`,
+      };
+    },
+  });
+  return [make('same', 0), make('step', 1), make('skip', 2)];
+}
+function echoQs(p) {
+  const home = 60;
+  const notes = (p.notes || ['C4', 'D4', 'E4', 'F4', 'G4']).map(midiFromName);
+  const names = notes.filter((m) => m !== home).map((m) => noteName(m, 'C', false)).join(' ');
+  return notes.filter((m) => m !== home).map((m) => ({
+    cardId: `echo:${m}`, kind: 'play', fresh() {
+      return {
+        prompt: `Hear C, then a new note from ${names}. Play the new note.`,
+        play: () => { playNote(home, { duration: 0.8 }); playNote(m, { when: audio().currentTime + 1, duration: 1.2, velocity: 90 }); },
+        lead: 1,
+        hint: [home],
+        check: (x) => x === m,
+        answer: `${noteName(m, 'C', false)}`,
+        kbRange: [55, Math.max(...notes) + 5],
+      };
+    },
+  }));
+}
+
 function chordQs(p) {
   const qs = p.qualities || ['maj', 'min'];
   return qs.map((q) => ({
@@ -170,6 +252,9 @@ export function questionsFor(drill, params = {}) {
     case 'chords': return chordQs(params);
     case 'keySignatures': return keySigQs(params);
     case 'scaleDegrees': return degreeQs(params);
+    case 'pitchDirection': return pitchDirectionQs(params);
+    case 'stepSkip': return stepSkipQs(params);
+    case 'echo': return echoQs(params);
     default: return [];
   }
 }

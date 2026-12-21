@@ -7,7 +7,7 @@ import { input, connectMIDI } from '../input.js';
 import { generate } from '../generators.js';
 import { normalize } from '../exercise.js';
 import { mountPlayer } from './play.js';
-import { mountDrill, questionsFor, questionFromCard, DRILL_TITLE } from './drills.js';
+import { mountDrill, questionsFor, questionFromCard, DRILL_TITLE, DRILL_INTRO } from './drills.js';
 import { keyboard } from '../keyboard.js';
 import { Metronome, playNote, audio } from '../audio.js';
 import { noteName, SCALES, MAJOR_KEYS, diatonicTriad, chordName } from '../theory.js';
@@ -173,7 +173,7 @@ export function itemView(root, id) {
 
   if (it.type === 'drill') {
     return mountDrill(root, {
-      title: it.title || DRILL_TITLE[it.drill], subtitle: sub,
+      title: it.title || DRILL_TITLE[it.drill], subtitle: DRILL_INTRO[it.drill] || sub,
       questions: questionsFor(it.drill, it.params), id, back, banner, after: afterBtn(it),
     });
   }
@@ -302,7 +302,7 @@ export function practiceView(root) {
 
 export function drillView(root, name, query) {
   const params = JSON.parse(query.get('p') || '{}');
-  return mountDrill(root, { title: DRILL_TITLE[name] || 'Drill', questions: questionsFor(name, params), back: session.active() ? '#/today' : '#/practice', banner: session.banner() });
+  return mountDrill(root, { title: DRILL_TITLE[name] || 'Drill', subtitle: DRILL_INTRO[name], questions: questionsFor(name, params), back: session.active() ? '#/today' : '#/practice', banner: session.banner() });
 }
 
 // ---------------- Pieces ----------------
