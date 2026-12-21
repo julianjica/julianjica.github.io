@@ -1,6 +1,8 @@
 // Practice engine: wait mode (the music waits for you) and tempo mode (play with the metronome).
 import { input } from './input.js';
-import { Metronome, audio, playNote, audioToPerf, timingOffset } from './audio.js';
+import { Metronome, audio, playNote, audioToPerf, timingOffset, outputLatencyMs } from './audio.js';
+
+export const BUILD = 'keyed-v14';
 import { timeline, otherHandEvents, barBeats } from './exercise.js';
 
 export class Player {
@@ -28,6 +30,8 @@ export class Player {
     this.res = { total: 0, hits: 0, misses: 0, extras: 0, timingErr: [], cleanSteps: 0 };
     this.steps.forEach((s) => (this.res.total += s.keys.length));
     this.t0 = null;
+    this.relaxed = (this.o.timing || 'relaxed') === 'relaxed';
+    this.log = [];
     if (this.o.mode === 'wait') this.startWait(); else this.startTempo();
   }
 
@@ -136,7 +140,7 @@ export class Player {
     }
 
     this.off.push(input.on('noteon', (e) => this.onTempoNote(e)));
-    const endBeat = this.ex.length + 0.5;
+    const endBeat = this.ex.length + (this.relaxed ? this.late() / this.msPerBeat : 0.5);
     const loop = () => {
       if (!this.running) return;
       const now = performance.now();
@@ -148,10 +152,16 @@ export class Player {
       if (cur !== this.cur && cur >= 0) {
         this.cur = cur;
         this.o.onStep?.(cur, this.steps.length, this.view.stepBox(this.steps[cur]));
-        this.kb?.hint(this.o.showHints === false ? [] : (this.steps[cur + 1] || this.steps[cur]).notes.map((n) => n.midi));
+        if (!this.relaxed) this.kb?.hint(this.o.showHints === false ? [] : (this.steps[cur + 1] || this.steps[cur]).notes.map((n) => n.midi));
+      }
+      // Relaxed: the keys show the next notes still to play, so a learner who falls behind
+      // is shown where they are, not where the click is.
+      if (this.relaxed && this.o.showHints !== false) {
+        const nx = this.stepResult.findIndex((r, i) => this.expect.some((x) => x.si === i && !x.done));
+        if (nx !== this.hintAt) { this.hintAt = nx; this.kb?.hint(nx >= 0 ? this.steps[nx].keys : []); }
       }
       // Expire unplayed notes.
-      const win = this.window();
+      const win = this.late();
       this.expect.forEach((x) => {
         if (!x.done && now > this.t0 + x.t + win) { x.done = true; x.missed = true; this.res.misses++; this.stepResult[x.si].bad = true; this.paint(x.si); }
       });
@@ -159,6 +169,7 @@ export class Player {
       this.raf = requestAnimationFrame(loop);
     };
     this.cur = -1;
+    this.hintAt = null;
     this.raf = requestAnimationFrame(loop);
   }
   anchor(t0) {
@@ -176,18 +187,21 @@ export class Player {
     const t = this.o.timing || 'relaxed';
     if (t === 'strict') return Math.max(100, Math.min(200, b * 0.25));
     if (t === 'standard') return Math.max(160, Math.min(320, b * 0.35));
-    return Math.max(300, Math.min(650, b * 0.5));
+    return Math.max(350, Math.min(650, b * 0.5));
   }
+  // How late a right note may come and still count. Relaxed allows two beats, so a learner who
+  // hesitates and carries on a beat behind still gets every note they play in order.
+  late() { return this.relaxed ? Math.max(2 * this.msPerBeat, 1200) : this.window(); }
   clean() {
     const b = this.msPerBeat;
     const t = this.o.timing || 'relaxed';
     if (t === 'strict') return Math.max(60, Math.min(110, b * 0.12));
     if (t === 'standard') return Math.max(100, Math.min(180, b * 0.18));
-    return this.window();   // relaxed: any counted note is shown as fine
+    return Infinity;   // relaxed: any counted note is shown as fine
   }
-  onTempoNote({ midi, time }) {
+  onTempoNote({ midi, time, lag }) {
     if (!this.running) return;
-    const win = this.window();
+    const early = this.window(), late = this.late();
     // Notes of this pitch whose window contains the press, earliest first. Take the earliest
     // unless the press is clearly off it and nearer the next one: with fast repeated notes a
     // slightly late press must not be credited to the following note.
@@ -195,11 +209,12 @@ export class Player {
     for (const x of this.expect) {
       if (x.done || (!this.any && x.midi !== midi)) continue;
       const dt = time - (this.t0 + x.t);
-      if (Math.abs(dt) <= win) cands.push({ x, dt });
+      if (dt >= -early && dt <= late) cands.push({ x, dt });
     }
     cands.sort((a, b) => a.x.t - b.x.t);
     let best = cands[0] || null;
-    if (best && cands[1] && Math.abs(best.dt) > this.clean() && Math.abs(cands[1].dt) < Math.abs(best.dt)) best = cands[1];
+    if (!this.relaxed && best && cands[1] && Math.abs(best.dt) > this.clean() && Math.abs(cands[1].dt) < Math.abs(best.dt)) best = cands[1];
+    this.log.push({ midi, t: Math.round(time - this.t0), dt: best ? Math.round(best.dt) : null, si: best ? best.x.si : null, lag: lag || 0 });
     if (best) {
       best.x.done = true;
       this.res.hits++;
@@ -209,8 +224,9 @@ export class Player {
       if (Math.abs(best.dt) > this.clean()) sr.late = true;
       this.paint(best.x.si);
     } else if (time > this.t0 - this.msPerBeat * 0.5) {
-      this.res.extras++;
-      this.kb?.flash(midi, 'is-bad');
+      // Relaxed: a right key at the wrong moment (a repeat, a correction) is not a wrong note.
+      const near = this.relaxed && this.expect.some((x) => x.midi === midi && Math.abs(time - (this.t0 + x.t)) < 4 * this.msPerBeat);
+      if (!near) { this.res.extras++; this.kb?.flash(midi, 'is-bad'); }
     }
   }
   paint(si) {
@@ -218,6 +234,23 @@ export class Player {
     const st = this.steps[si];
     if (sr.bad) this.view.mark(st, 'n-bad');
     else if (sr.ok === sr.need) this.view.mark(st, sr.late ? 'n-late' : 'n-ok');
+  }
+
+  // A plain-text account of the run, to copy and send when the scoring seems wrong.
+  report(r) {
+    const name = (n) => ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][n % 12] + (Math.floor(n / 12) - 1);
+    const L = [];
+    L.push(`${BUILD} · ${this.ex.title || this.ex.id || 'exercise'} · ${r.bpm} bpm · ${r.timing} · hands ${r.hands}`);
+    L.push(`score ${Math.round(r.acc * 100)}% · ${r.hits}/${r.total} notes · ${r.extras} wrong · ${r.misses} missed`);
+    L.push(`timing offset ${Math.round(timingOffset())} ms · audio output ${Math.round(outputLatencyMs())} ms · beat ${Math.round(this.msPerBeat)} ms`);
+    L.push('presses (ms after the first beat; vs the note it counted for):');
+    this.log.forEach((p) => {
+      const st = p.si != null ? this.steps[p.si] : null;
+      L.push(`  ${name(p.midi)} @${p.t}  ${st ? `beat ${+(st.beat + 1).toFixed(2)} ${p.dt >= 0 ? '+' : ''}${p.dt}` : 'not counted'}  midi lag ${p.lag}`);
+    });
+    const missed = (this.expect || []).filter((x) => x.missed);
+    if (missed.length) L.push('missed: ' + missed.map((x) => `${name(x.midi)} beat ${+(this.steps[x.si].beat + 1).toFixed(2)}`).join(', '));
+    return L.join('\n');
   }
 
   finish() {
@@ -234,6 +267,7 @@ export class Player {
       timingMs: Math.round(meanAbs), biasMs: Math.round(bias), timing: this.o.timing || 'relaxed',
       seconds: this.t0 ? (performance.now() - this.t0) / 1000 : 0,
     };
+    if (this.o.mode === 'tempo') result.report = this.report(result);
     this.stop();
     this.o.onDone?.(result);
   }

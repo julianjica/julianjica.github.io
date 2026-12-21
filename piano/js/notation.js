@@ -183,6 +183,19 @@ export function renderExercise(container, ex, opts = {}) {
     svg, width, height, systems,
     note(staff, idx) { return noteRefs[staff][idx]; },
     el(staff, idx) { const n = noteRefs[staff][idx]; return n && n.getSVGElement(); },
+    /** Every onset in the music, notes and rests, on both staves: { beat, x, top, bottom, right }. */
+    track() {
+      const m = new Map();
+      [...noteRefs.treble, ...noteRefs.bass].forEach((n) => {
+        if (!n) return;
+        const k = Math.round(n.__beat * 1000), x = n.getAbsoluteX() + 6, e = m.get(k);
+        if (e && e.x <= x) return;
+        const s = sysOfNote(n);
+        const right = Math.max(...s.staves.map((st) => st.getX() + st.getWidth())) - 4;
+        m.set(k, { beat: n.__beat, x, top: s.top, bottom: s.bottom, right });
+      });
+      return [...m.values()].sort((a, b) => a.beat - b.beat);
+    },
     /** Geometry of a timeline step in SVG units. */
     stepBox(step) {
       const n = noteRefs[step.notes[0].staff][step.notes[0].idx];

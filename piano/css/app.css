@@ -470,3 +470,7 @@ dialog.sheet form { margin-top: 18px; display: flex; justify-content: flex-end; 
 .tc-status { margin-top: 12px; font-weight: 700; color: var(--cover); }
 .cursor.glide { transition: top .2s var(--ease); }
 .cursor.ease { transition: left .28s var(--ease), top .2s var(--ease); }
+
+/* Run report: a quiet link under a tempo result. */
+.result .linkish { margin-top: 10px; background: none; border: 0; padding: 6px 0; min-height: 44px; color: var(--muted, #6b6b6b); text-decoration: underline; font: inherit; font-size: .85rem; cursor: pointer; }
+.result .rep-text { width: 100%; margin-top: 10px; font: .75rem/1.4 ui-monospace, monospace; }

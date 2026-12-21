@@ -12,9 +12,9 @@ export const input = {
 
 function emit(type, ev) { handlers[type].forEach((fn) => { try { fn(ev); } catch (e) { console.error(e); } }); }
 
-export function noteOn(midi, velocity = 80, source = 'screen', time = performance.now()) {
+export function noteOn(midi, velocity = 80, source = 'screen', time = performance.now(), lag = 0) {
   held.add(midi);
-  emit('noteon', { midi, velocity, time, source });
+  emit('noteon', { midi, velocity, time, source, lag });
 }
 export function noteOff(midi, source = 'screen', time = performance.now()) {
   held.delete(midi);
@@ -40,9 +40,12 @@ function attach() {
     inp.onmidimessage = (msg) => {
       const [st, d1, d2] = msg.data;
       const cmd = st & 0xf0;
-      // timeStamp is on the performance.now() clock.
-      const t = msg.timeStamp || performance.now();
-      if (cmd === 0x90 && d2 > 0) noteOn(d1, d2, 'midi', t);
+      // timeStamp should be on the performance.now() clock. Some Android builds stamp messages
+      // oddly; if the stamp is missing, in the future or far in the past, use the arrival time.
+      const now = performance.now();
+      const lag = msg.timeStamp ? now - msg.timeStamp : 0;
+      const t = msg.timeStamp && lag >= 0 && lag < 150 ? msg.timeStamp : now;
+      if (cmd === 0x90 && d2 > 0) noteOn(d1, d2, 'midi', t, Math.round(lag));
       else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) noteOff(d1, 'midi', t);
       else if (cmd === 0xb0 && d1 === 64) {
         // Pedals send a stream of values; report only presses and releases.

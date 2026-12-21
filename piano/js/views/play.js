@@ -103,25 +103,37 @@ export function mountPlayer(root, opts) {
 
   // Glide: in time with the metronome the marker moves continuously with the beat instead of
   // jumping from note to note. Boxes are cached per drawing.
-  let boxes = null, boxesFor = null;
+  let track = null, trackFor = null;
   const glide = () => (get().settings.cursorMotion || 'glide') === 'glide';
-  function stepBoxes() {
-    if (boxesFor !== view || !player) { boxes = player ? player.steps.map((s) => view.stepBox(s)) : []; boxesFor = view; }
-    return boxes;
+  function trackNow() {
+    if (trackFor !== view) { track = view.track(); trackFor = view; }
+    return track;
   }
+  // Called every frame of a run with the metronome. Before the first note (count-in, opening
+  // rests) the marker waits on the first beat of the music, in both motions; with Glide it then
+  // moves continuously through notes and rests.
   function glideTo(beat) {
-    if (!glide() || !player?.running || st.mode !== 'tempo') return;
-    const steps = player.steps, bx = stepBoxes();
-    if (!steps.length) return;
-    let i = -1;
-    while (i + 1 < steps.length && steps[i + 1].beat <= beat) i++;
-    if (i < 0) return;   // count-in: the marker waits on the first note
-    const a = bx[i], b = bx[i + 1];
-    const span = steps[i + 1] ? steps[i + 1].beat - steps[i].beat : Math.max(steps[i].dur, 1);
-    const f = Math.max(0, Math.min(1, (beat - steps[i].beat) / span));
-    // Along the line towards the next note; at a line break, on to the end of this line.
-    const toX = b && Math.abs(b.top - a.top) < 2 ? b.x : a.right;
+    if (!player?.running || st.mode !== 'tempo') return;
+    const tr = trackNow();
+    if (!tr.length) return;
+    const gl = glide();
+    if (!gl && player.cur >= 0) return;   // Jump: onStep moves the marker from the first note on
+    let i = 0;
+    while (i + 1 < tr.length && tr[i + 1].beat <= beat) i++;
+    const a = tr[i], b = tr[i + 1];
     const k = view.svg.clientWidth / view.width;
+    if (cursor.hidden || Math.abs(parseFloat(cursor.style.top) - a.top * k) > 2) {
+      cursor.hidden = false;
+      cursor.classList.toggle('glide', gl);
+      cursor.classList.remove('ease');
+      cursor.style.top = `${a.top * k}px`;
+      cursor.style.height = `${(a.bottom - a.top) * k}px`;
+    }
+    if (!gl) { cursor.style.left = `${tr[0].x * k}px`; return; }
+    const span = (b ? b.beat : ex.length) - a.beat;
+    const f = span > 0 ? Math.max(0, Math.min(1, (beat - a.beat) / span)) : 0;
+    // Along the line towards the next onset; at a line break or the end, on to the end of this line.
+    const toX = b && Math.abs(b.top - a.top) < 2 ? b.x : a.right;
     cursor.style.left = `${(a.x + (toX - a.x) * f) * k}px`;
   }
 
@@ -347,8 +359,14 @@ export function mountPlayer(root, opts) {
           <button class="btn" id="again">${icon('again')}<span>Again</span></button>
           ${opts.after ? opts.after : ''}
         </div>
+        ${r.report ? `<button class="linkish small" id="rep">Copy run report</button>` : ''}
       </div>`;
     $('#again').onclick = () => run();
+    if (r.report) $('#rep').onclick = async (e) => {
+      const b = e.currentTarget;
+      try { await navigator.clipboard.writeText(r.report); b.textContent = 'Copied. Paste it in a message to check the scoring.'; }
+      catch { b.replaceWith(Object.assign(document.createElement('textarea'), { value: r.report, rows: 8, className: 'rep-text', readOnly: true })); }
+    };
     if (advance) $('#adv').onclick = () => { advance(); maybeHelp(run); };
     if (testGoal) $('#goal').onclick = () => { testGoal(); run(); };
     coach(pass ? 'Press Continue, or tap the sustain pedal to go on.' : 'Play again when ready.');
