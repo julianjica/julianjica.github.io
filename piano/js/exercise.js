@@ -25,6 +25,16 @@ export function handsAvailable(ex) {
   return r && l ? ['R', 'L', 'both'] : r ? ['R'] : ['L'];
 }
 
+/** Bars from..to (1-based, inclusive) of an exercise whose staves may still be strings. */
+export function sliceBars(ex, from, to) {
+  const time = ex.time || [4, 4];
+  const cut = (line) => {
+    const evs = typeof line === 'string' ? parseMelody(line) : (line || []);
+    return barsOf(evs, time).slice(from - 1, to).flat().filter(Boolean).map((x) => ({ ...x.ev }));
+  };
+  return { ...ex, treble: cut(ex.treble), bass: cut(ex.bass) };
+}
+
 /** Split a staff's events into bars: [[{ev, beat, idx}]] with beat relative to the piece. */
 export function barsOf(events, time) {
   const bb = barBeats(time);

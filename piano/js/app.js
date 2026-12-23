@@ -36,7 +36,7 @@ function route() {
       case 'level': V.levelView(view, parts[1]); break;
       case 'item': cleanup = V.itemView(view, decodeURIComponent(parts[1])); break;
       case 'gen': cleanup = V.genView(view, query); break;
-      case 'piece': cleanup = V.pieceView(view, parts[1]); break;
+      case 'piece': cleanup = V.pieceView(view, parts[1], query); break;
       case 'drill': cleanup = V.drillView(view, parts[1], query); break;
       case 'review': cleanup = V.reviewView(view); break;
       case 'practice': V.practiceView(view); break;

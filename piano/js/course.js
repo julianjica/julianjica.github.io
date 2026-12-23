@@ -1,6 +1,7 @@
 // Curriculum navigation and mastery rules.
 import { LEVELS } from './curriculum.js';
 import { PIECES } from './pieces.js';
+import { fromLibrary } from './musicxml.js';
 import { generate } from './generators.js';
 import { normalize, handsAvailable } from './exercise.js';
 import { get } from './store.js';
@@ -16,7 +17,12 @@ LEVELS.forEach((lv) => lv.units.forEach((u) => u.items.forEach((it) => {
 })));
 
 export const item = (id) => byId.get(id);
-export const piece = (id) => PIECES.find((p) => p.id === id);
+// Course pieces, then music imported on this tablet (ids starting "my-").
+export const piece = (id) => PIECES.find((p) => p.id === id) || (String(id).startsWith('my-') ? myPiece(id) : undefined);
+function myPiece(id) {
+  const e = fromLibrary(id);
+  return e ? { id: e.id, title: e.title, composer: e.composer || 'Imported', ex: e.ex, mine: true, report: e.report } : undefined;
+}
 export const isDone = (id) => !!(get().items[id] && get().items[id].done);
 
 /** The first unfinished item in course order: mastery gates the path. */

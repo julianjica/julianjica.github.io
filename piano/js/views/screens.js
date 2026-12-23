@@ -5,7 +5,8 @@ import { get, update, streak, today, exportJSON, readBackup, applyBackup, reset,
 import { stats as srsStats, dueCards, grade } from '../srs.js';
 import { input, connectMIDI } from '../input.js';
 import { generate } from '../generators.js';
-import { normalize } from '../exercise.js';
+import { normalize, sliceBars } from '../exercise.js';
+import { readScoreFile, parseMusicXML, addToLibrary, removeFromLibrary, library } from '../musicxml.js';
 import { mountPlayer } from './play.js';
 import { mountDrill, questionsFor, questionFromCard, DRILL_TITLE, DRILL_INTRO } from './drills.js';
 import { keyboard } from '../keyboard.js';
@@ -203,13 +204,16 @@ export function genView(root, query) {
   });
 }
 
-export function pieceView(root, id) {
+export function pieceView(root, id, query) {
   const p = piece(id);
-  if (!p) { root.innerHTML = '<section class="page"><div class="empty">Piece not found.</div></section>'; return null; }
+  if (!p) { root.innerHTML = '<section class="page"><div class="empty">Piece not found. Imported music lives only on the tablet it was imported on.</div></section>'; return null; }
   const it = ALL.find((x) => x.type === 'piece' && x.pieceId === id);
-  const ex = normalize({ ...p.ex, title: p.title });
+  const from = parseInt(query?.get('from') || '', 10), to = parseInt(query?.get('to') || '', 10);
+  const part = from >= 1 && to >= from;
+  const src = part ? sliceBars(p.ex, from, to) : p.ex;
+  const ex = normalize({ ...src, title: part ? `${p.title}, bars ${from}–${to}` : p.title });
   return mountPlayer(root, {
-    ex, id: it ? it.id : `piece:${id}`, back: session.active() ? '#/today' : '#/pieces', banner: session.banner(),
+    ex, id: it && !part ? it.id : `piece:${id}${part ? `:${from}-${to}` : ''}`, back: session.active() ? '#/today' : '#/pieces', banner: session.banner(),
     subtitle: `${p.composer}${p.year ? ', ' + p.year : ''}${p.arrangement ? ' · ' + p.arrangement : ''}`,
   });
 }
@@ -311,6 +315,8 @@ export function piecesView(root) {
   root.innerHTML = `
   <section class="page">
     <div class="page-head"><div><h1>Pieces</h1><p>Public-domain music, graded. Learn in sections, hands separately first, then together, then up to tempo.</p></div></div>
+    <h2 class="section-title">Your music <span class="muted">· on this tablet only</span></h2>
+    <div class="panel" id="mine" style="padding:16px 20px"></div>
     ${[...new Set(PIECES.map((p) => p.level))].sort((a, b) => a - b).map((L) => `
       <h2 class="section-title">Level ${L} <span class="muted">· ${esc(LEVELS.find((x) => x.id === L)?.name || '')}</span></h2>
       <div class="panel"><ul class="items pieces">
@@ -326,6 +332,46 @@ export function piecesView(root) {
       </ul></div>`).join('')}
     <p class="muted small" style="margin-top:14px">From level 8 on, the path names repertoire to study from printed scores (IMSLP has free editions). The app trains the skills those pieces need; it doesn’t score whole sonatas.</p>
   </section>`;
+  mountMyMusic(root.querySelector('#mine'));
+}
+
+// Imported MusicXML: kept in this browser only, never uploaded.
+function mountMyMusic(el, note = '') {
+  const lib = library();
+  const SECTION = 8;
+  el.innerHTML = `
+    <p class="muted small" style="margin:0 0 12px">Import a score you own as MusicXML (<b>.musicxml</b>, <b>.xml</b> or <b>.mxl</b>; MuseScore and most notation apps export it: File → Export). It stays in this browser and is never uploaded.</p>
+    <label class="btn primary" style="cursor:pointer">${icon('piece')}<span>Import MusicXML</span><input type="file" id="mxl" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml" hidden></label>
+    <div id="mxlNote" role="status">${note}</div>
+    ${lib.length ? `<ul class="items pieces" style="margin-top:12px">${lib.map((p) => {
+      const bars = p.report?.bars || 0;
+      const secs = bars > 12 ? Array.from({ length: Math.ceil(bars / SECTION) }, (_, i) => [i * SECTION + 1, Math.min(bars, (i + 1) * SECTION)]) : [];
+      // A last section of under four bars joins the one before it.
+      if (secs.length > 1 && secs[secs.length - 1][1] - secs[secs.length - 1][0] < 3) secs[secs.length - 2][1] = secs.pop()[1];
+      return `<li><a href="#/piece/${esc(p.id)}">
+          <span class="ico">${icon('piece')}</span>
+          <span class="two-line"><b>${esc(p.title)}</b><span>${esc(p.composer || 'Imported')} · ${bars} bars · ${esc(p.ex.key)} · ${p.ex.time.join('/')}</span></span>
+          <span class="tag">Whole piece</span></a>
+        ${secs.length ? `<div class="sec-links">${secs.map(([a, b]) => `<a class="chip" href="#/piece/${esc(p.id)}?from=${a}&to=${b}">Bars ${a}–${b}</a>`).join('')}</div>` : ''}
+        <button class="linkish small del" data-id="${esc(p.id)}">Delete</button></li>`;
+    }).join('')}</ul>` : ''}`;
+  el.querySelector('#mxl').onchange = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const parsed = parseMusicXML(await readScoreFile(file), file.name.replace(/\.(musicxml|xml|mxl)$/i, ''));
+      const entry = addToLibrary(parsed, file.name);
+      const w = parsed.report.warnings;
+      mountMyMusic(el, `<div class="callout ok"><b>Imported “${esc(entry.title)}”</b>: ${parsed.report.bars} bars, ${parsed.report.notes} notes, ${esc(entry.ex.key)}, ${entry.ex.time.join('/')}, goal ${entry.ex.tempo} bpm.${w.length ? `<br>Simplified for the app:<ul>${w.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>`);
+    } catch (err) {
+      mountMyMusic(el, `<div class="callout bad"><b>Could not import ${esc(file.name)}.</b> ${esc(err.message || String(err))}</div>`);
+    }
+  };
+  el.querySelectorAll('.del').forEach((b) => { b.onclick = () => {
+    const p = lib.find((x) => x.id === b.dataset.id);
+    if (p && confirm(`Delete “${p.title}” from this tablet? Your practice history for it stays, but the music is removed.`)) { removeFromLibrary(p.id); mountMyMusic(el); }
+  }; });
 }
 
 // ---------------- Progress ----------------

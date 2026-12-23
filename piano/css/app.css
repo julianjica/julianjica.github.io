@@ -486,3 +486,13 @@ dialog.sheet form { margin-top: 18px; display: flex; justify-content: flex-end; 
 .kb.compact .kb-f { top: 60%; width: 24px; height: 24px; font-size: 15px; }
 .kb .kb-w.is-hint.is-pos, .kb .kb-w.is-hint { background: var(--hint); }
 .kb .kb-w:has(.kb-f) > span { visibility: hidden; }
+
+/* Your music: imported MusicXML on the Pieces page */
+#mine .callout { margin-top: 12px; padding: 12px 14px; border-radius: 8px; font-size: var(--fs-2); }
+#mine .callout.ok { background: var(--ok-tint); color: var(--ink); }
+#mine .callout.bad { background: var(--late-tint); color: var(--ink); }
+#mine .callout ul { margin: 6px 0 0 18px; }
+#mine .sec-links { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 6px 64px; }
+#mine .chip { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 22px; color: var(--cover); font-weight: 700; font-size: 14px; text-decoration: none; background: var(--paper); }
+#mine .chip:hover { background: var(--plate); }
+#mine .del { margin: 0 0 8px 64px; background: none; border: 0; min-height: 44px; padding: 0; color: var(--ink-2); text-decoration: underline; font: inherit; font-size: 14px; cursor: pointer; }
