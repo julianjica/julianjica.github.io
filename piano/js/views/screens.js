@@ -8,7 +8,7 @@ import { generate } from '../generators.js';
 import { normalize, sliceBars } from '../exercise.js';
 import { readScoreFile, parseMusicXML, addToLibrary, removeFromLibrary, library } from '../musicxml.js';
 import { mountPlayer } from './play.js';
-import { mountDrill, questionsFor, questionFromCard, DRILL_TITLE, DRILL_INTRO } from './drills.js';
+import { mountDrill, questionsFor, questionFromCard, DRILL_TITLE, DRILL_INTRO, echoRoundDone } from './drills.js';
 import { keyboard } from '../keyboard.js';
 import { Metronome, playNote, audio } from '../audio.js';
 import { noteName, SCALES, MAJOR_KEYS, diatonicTriad, chordName } from '../theory.js';
@@ -306,7 +306,16 @@ export function practiceView(root) {
 
 export function drillView(root, name, query) {
   const params = JSON.parse(query.get('p') || '{}');
-  return mountDrill(root, { title: DRILL_TITLE[name] || 'Drill', subtitle: DRILL_INTRO[name], questions: questionsFor(name, params), back: session.active() ? '#/today' : '#/practice', banner: session.banner() });
+  // The adaptive play-back drill is rebuilt after each round, so a newly unlocked note joins in.
+  let stop = null;
+  const mount = () => {
+    stop = mountDrill(root, {
+      title: DRILL_TITLE[name] || 'Drill', subtitle: DRILL_INTRO[name], questions: questionsFor(name, params), back: session.active() ? '#/today' : '#/practice', banner: session.banner(),
+      ...(name === 'echo' && params.adaptive ? { onRound: (acc) => echoRoundDone(params.adaptive, acc), restart: () => { stop?.(); mount(); } } : {}),
+    });
+  };
+  mount();
+  return () => stop?.();
 }
 
 // ---------------- Pieces ----------------

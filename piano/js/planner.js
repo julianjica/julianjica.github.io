@@ -3,7 +3,7 @@ import { get, update, today } from './store.js';
 import { nextItem, currentLevel, ALL, isDone, PIECES, LEVELS } from './course.js';
 import { dueCards, stats } from './srs.js';
 
-const PLAN_V = 3; // bump when the plan format changes (today's ticks are kept)
+const PLAN_V = 4; // bump when the plan format changes (today's ticks are kept)
 const CIRCLE = ['C', 'G', 'F', 'D', 'Bb', 'A', 'Eb', 'E', 'Ab', 'B', 'Db', 'F#'];
 
 /** Keys a learner at this level should be working in. */
@@ -43,11 +43,11 @@ export function earParams(level) {
   if (level <= 1) {
     if (!isDone('l1-u1-i6')) return { drill: 'pitchDirection', params: { gaps: ['far', 'near'] } };
     if (!isDone('l1-u4-i5')) return d % 2
-      ? { drill: 'echo', params: { notes: ['C4', 'D4', 'E4', 'F4', 'G4'] } }
+      ? { drill: 'echo', params: { adaptive: 'five' } }
       : { drill: 'pitchDirection', params: { gaps: ['near', 'close'], same: true } };
-    return d % 2 ? { drill: 'echo', params: { notes: ['C4', 'D4', 'E4', 'F4', 'G4'] } } : { drill: 'stepSkip', params: {} };
+    return d % 2 ? { drill: 'echo', params: { adaptive: 'five' } } : { drill: 'stepSkip', params: {} };
   }
-  const octave = { drill: 'echo', params: { notes: ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'] } };
+  const octave = { drill: 'echo', params: { adaptive: 'octave' } };
   if (level === 2) return isDone('l2-u3-i6') && d % 2 ? { drill: 'intervals', params: { set: [2, 4, 5, 7], mode: 'up' } } : octave;
   if (level === 3) return [
     { drill: 'intervals', params: { set: [2, 3, 4, 5, 7, 12], mode: 'up' } },
@@ -103,7 +103,7 @@ export function buildPlan() {
       detail: {
         pitchDirection: 'Two notes: is the second higher or lower? The first step in ear training.',
         stepSkip: 'Two notes in C position: same, step or skip?',
-        echo: 'Hear a note after C and find it on the piano.',
+        echo: 'Hear C, then a note from the named keys, and play it back. New notes join as you master each set.',
         intervals: 'Hear an interval, find it on the piano.', chords: 'Hear a chord, name its quality.', scaleDegrees: 'Hear a note in a key, play it back.' }[ear.drill],
       route: `#/drill/${ear.drill}?p=${enc(ear.params)}` },
     { kind: 'piece', title: piece ? `Repertoire: ${piece.title}` : 'Repertoire', minutes: m(9),

@@ -22,7 +22,7 @@ export const DRILL_TITLE = {
 export const DRILL_INTRO = {
   pitchDirection: 'Ear training starts here: two notes, and you say whether the second is higher or lower. No note names needed. Tap Hear again as often as you like.',
   stepSkip: 'Two notes in C position. Is the second the same key, the next key (a step), or one key further (a skip)? The same shapes you read on the staff.',
-  echo: 'You hear the home note (lit on the keyboard), then a new note. Find the new note by ear: hum it, then try keys until one matches. Each correct first try counts.',
+  echo: 'You hear C, the home note, then one of the named keys. Hum it, then play it. You start with only E and G; a new note joins each time a round reaches 85% on the first try. A miss tells you whether the note was higher or lower and plays it again.',
   intervals: 'You hear two notes; the first is lit on the keyboard. Find the second by ear. Sing the reference tune from the lesson if you are stuck.',
   scaleDegrees: 'You hear a short chord progression that sets the key, then one note. Find that note on the piano.',
   chords: 'You hear a chord, then its notes one by one. Choose its quality.',
@@ -168,23 +168,51 @@ function stepSkipQs() {
   });
   return [make('same', 0), make('step', 1), make('skip', 2)];
 }
+// Play it back: matching a heard pitch, the first ear skill after direction (Kodály, Gordon).
+// Guessing among many keys teaches nothing, so the set grows one note at a time: first mi and sol
+// (E and G over home C, the classic first pair), then re, then fa, then la, ti and high do. A new
+// note unlocks after a round of 20 at 85% or better on the first try, which chance alone almost
+// never reaches. Only the possible keys are shaded and named on the keyboard, and a miss says
+// whether the note was higher or lower, so every answer is a step of listening, not a guess.
+export const ECHO_STAGES = [['E4', 'G4'], ['D4', 'E4', 'G4'], ['D4', 'E4', 'F4', 'G4'], ['D4', 'E4', 'F4', 'G4', 'A4'], ['D4', 'E4', 'F4', 'G4', 'A4', 'B4'], ['D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5']];
+const ECHO_CAP = { five: 2, octave: ECHO_STAGES.length - 1 };
+const SOLFA = { 0: 'do', 2: 're', 4: 'mi', 5: 'fa', 7: 'sol', 9: 'la', 11: 'ti' };
+export function echoStage(range = 'five') {
+  return Math.min(ECHO_CAP[range] ?? 2, (get().earEcho || {}).stage || 0);
+}
 function echoQs(p) {
   const home = 60;
-  const notes = (p.notes || ['C4', 'D4', 'E4', 'F4', 'G4']).map(midiFromName);
-  const names = notes.filter((m) => m !== home).map((m) => noteName(m, 'C', false)).join(' ');
-  return notes.filter((m) => m !== home).map((m) => ({
+  const notes = p.adaptive ? ECHO_STAGES[echoStage(p.adaptive)].map(midiFromName) : (p.notes || ['C4', 'D4', 'E4', 'F4', 'G4']).map(midiFromName).filter((m) => m !== home);
+  const nm = (m) => noteName(m, 'C', false);
+  const list = notes.map(nm);
+  const choicesText = list.length === 2 ? `${list[0]} or ${list[1]}` : `${list.slice(0, -1).join(', ')} or ${list[list.length - 1]}`;
+  const labels = { [`C`]: home };
+  notes.forEach((m) => { labels[nm(m) + (m >= 72 ? '′' : '')] = m; });
+  return notes.map((m) => ({
     cardId: `echo:${m}`, kind: 'play', fresh() {
       return {
-        prompt: `Hear C, then a new note from ${names}. Play the new note.`,
+        prompt: `Hear C, then a new note: ${choicesText}? Hum it, then play it.`,
         play: () => { playNote(home, { duration: 0.8 }); playNote(m, { when: audio().currentTime + 1, duration: 1.2, velocity: 90 }); },
+        replay: () => playNote(m, { duration: 1.2, velocity: 90 }),
         lead: 1,
         hint: [home],
+        labels,
         check: (x) => x === m,
-        answer: `${noteName(m, 'C', false)}`,
+        onWrong: (x) => `Not ${nm(x)}: the note is ${m > x ? 'higher' : 'lower'}. Listen again.`,
+        answer: `${nm(m)} (${SOLFA[m % 12] || ''})`,
         kbRange: [55, Math.max(...notes) + 5],
       };
     },
   }));
+}
+/** After a round of the adaptive drill: unlock the next note at 85%. Returns a message, if any. */
+export function echoRoundDone(range, acc) {
+  const cur = echoStage(range);
+  if (acc < 0.85) return `${pct(acc)} on the first try. A new note joins at 85%.`;
+  if (cur >= (ECHO_CAP[range] ?? 2)) return range === 'five' ? 'All five notes of C position are secure. The next level adds A, B and high C.' : 'Every note of the C major scale is secure.';
+  update((s) => { s.earEcho = { ...(s.earEcho || {}), stage: cur + 1 }; });
+  const added = ECHO_STAGES[cur + 1].find((x) => !ECHO_STAGES[cur].includes(x));
+  return `New note unlocked: ${added.replace(/\d/, '')} (${SOLFA[midiFromName(added) % 12]}). It joins the next round.`;
 }
 
 function chordQs(p) {
@@ -353,6 +381,7 @@ export function mountDrill(root, opts) {
       kb = keyboard($('#kb'), { lo: Math.max(21, Math.min(lo, 48)), hi: Math.min(108, Math.max(hi, lo + 24)) });
     }
     kb.hint(q.hint || []);
+    kb.position?.(q.labels ? [q.labels] : []);   // the keys that can be the answer, named
     $('#choices').innerHTML = q.choices ? q.choices.map(([v, l]) => `<button class="btn" data-v="${esc(v)}">${esc(l)}</button>`).join('') : '';
     // Response time runs from when the asked-about sound starts, not from when the screen changed.
     shownAt = performance.now() + (q.play ? 250 + (q.lead || 0) * 1000 : 0);
@@ -376,9 +405,10 @@ export function mountDrill(root, opts) {
       if (!missed) { grade(q.cardId, 1); chooser?.missed(base); }
       missed = true;
       if (typeof val === 'number') kb.flash(val, 'is-bad');
-      $('#fb').textContent = q.kind === 'choose' ? 'Not quite. Listen again.' : `Not that one${typeof val === 'number' ? ` (${noteName(val)})` : ''}. Try again.`;
+      $('#fb').textContent = q.onWrong ? q.onWrong(val) : q.kind === 'choose' ? 'Not quite. Listen again.' : `Not that one${typeof val === 'number' ? ` (${noteName(val)})` : ''}. Try again.`;
       $('#fb').className = 'feedback bad';
       if (q.play && q.kind === 'choose') later(() => q.play(), 500);
+      if (q.replay) later(() => q.replay(), 700);   // hear the asked note again, right after your wrong one
     }
     tally();
   }
@@ -387,11 +417,12 @@ export function mountDrill(root, opts) {
     const acc = right / total;
     if (opts.id && acc >= 0.9) update((s) => { s.items[opts.id] = { ...(s.items[opts.id] || {}), done: true, best: { acc } }; });
     $('#prompt').textContent = acc >= 0.9 ? 'Mastered.' : 'Round complete.';
-    $('#stage').innerHTML = `<p class="prose" style="text-align:center">${pct(acc)} correct. ${acc >= 0.9 ? 'These items now return on a spaced schedule.' : 'The ones you missed will come back first. Another round?'}</p>`;
+    const extra = opts.onRound?.(acc);
+    $('#stage').innerHTML = `<p class="prose" style="text-align:center">${pct(acc)} correct. ${extra ? esc(extra) : acc >= 0.9 ? 'These items now return on a spaced schedule.' : 'The ones you missed will come back first. Another round?'}</p>`;
     $('#choices').innerHTML = `<button class="btn primary" id="again">${icon('again')}<span>Another round</span></button>${opts.after || ''}`;
     $('#fb').textContent = '';
     $('#replay').hidden = true; $('#skip').hidden = true;
-    $('#again').onclick = () => { n = 0; right = 0; marks.length = 0; chooser?.reset(); $('#skip').hidden = false; ask(); };
+    $('#again').onclick = () => { if (opts.restart) return opts.restart(); n = 0; right = 0; marks.length = 0; chooser?.reset(); $('#skip').hidden = false; ask(); };
     opts.onComplete?.(acc);
   }
 
@@ -400,6 +431,7 @@ export function mountDrill(root, opts) {
   $('#replay').onclick = () => q?.play?.();
   $('#skip').onclick = () => {
     if (!q || locked) return;
+    q.replay?.();
     if (!missed) { grade(q.cardId, 0); chooser?.missed(base); }
     marks[n] = 'bad'; locked = true;
     $('#fb').textContent = 'Answer: ' + q.answer; $('#fb').className = 'feedback bad';

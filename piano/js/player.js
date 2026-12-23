@@ -2,7 +2,7 @@
 import { input } from './input.js';
 import { Metronome, audio, playNote, audioToPerf, timingOffset, outputLatencyMs } from './audio.js';
 
-export const BUILD = 'keyed-v18';
+export const BUILD = 'keyed-v19';
 import { timeline, otherHandEvents, barBeats } from './exercise.js';
 
 export class Player {

@@ -1,7 +1,7 @@
 // Offline support: each version is one complete set of files, fetched fresh at install and
 // served from cache until the next version replaces it. Files are never updated one by one,
 // so the app can't end up running a mix of old and new modules.
-const CACHE = 'keyed-v18';
+const CACHE = 'keyed-v19';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'lib/vexflow.js',
   'fonts/atkinson-400.woff2', 'fonts/atkinson-700.woff2', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
